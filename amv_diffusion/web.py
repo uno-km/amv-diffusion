@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
-"""AmfyUI Mobile Studio & Local HTTP Daemon for termux-diffusion.
+"""AmfyUI Mobile Studio & Local HTTP Daemon for amv-diffusion.
 
 Tailored specifically for smartphone viewports (e.g. Samsung Galaxy S25 / S21 / S20, 360px-420px width).
 Zero third-party dependencies: Built strictly with Python standard library (http.server, threading).
@@ -49,7 +49,7 @@ from .workflow import (
     update_workflow_node_parameter
 )
 
-logger = logging.getLogger("termux_diffusion.web")
+logger = logging.getLogger("amv_diffusion.web")
 if not logger.handlers:
     _sh = logging.StreamHandler(sys.stderr)
     _sh.setFormatter(logging.Formatter("[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s"))

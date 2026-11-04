@@ -153,7 +153,7 @@ sd-cli-vulkan \
 ### 3. Python SDK Manual (pip install amv-diffusion)
 
 ```python
-import termux_diffusion as td
+import amv_diffusion as td
 
 # Official Z-Image Turbo 6.0B DiT Synthesis via Python API
 image_path = td.generate(

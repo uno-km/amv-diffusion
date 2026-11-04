@@ -93,7 +93,7 @@ TIERS = {
 
 
 def run_tier(tier_key: str):
-    from termux_diffusion.core import generate
+    from amv_diffusion.core import generate
 
     cfg = TIERS[tier_key]
     out_path = OUTPUT_DIR / cfg["output_name"]

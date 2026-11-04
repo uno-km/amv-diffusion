@@ -5,18 +5,18 @@
   <script>if(location.pathname.match(/\/(lib|sdk)\/[^\/]+$/)){location.replace(location.pathname+'/'+location.search+location.hash);}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AmfyUI: ComfyUI Mobile DAG Studio &amp; 1280×720 DiT Showcase | Termux-Diffusion</title>
+  <title>AmfyUI: ComfyUI Mobile DAG Studio &amp; 1280×720 DiT Showcase | AMV-Diffusion</title>
   <meta name="description" content="Official AmfyUI Mobile Studio manual, ComfyUI DAG node compatibility matrix, workflow JSON downloads, and Samsung Galaxy S20 HD 1280x720 4-Season empirical benchmarks.">
   <meta name="keywords" content="AmfyUI, ComfyUI mobile, termux diffusion, comfyui android, z-image turbo, dit mobile, galaxy s20 opencl, 1280x720 diffusion, on-device generative ai, ameva">
   <meta name="author" content="uno-km">
   <meta name="robots" content="index, follow, max-image-preview:large">
-  <link rel="canonical" href="https://uno-km.github.io/termux-diffusion/amfyui.html">
+  <link rel="canonical" href="https://uno-km.github.io/amv-diffusion/amfyui.html">
 
   <!-- Open Graph Metadata -->
   <meta property="og:title" content="AmfyUI: ComfyUI Mobile DAG Studio &amp; 1280×720 DiT Showcase">
   <meta property="og:description" content="Sovereign On-Device ComfyUI execution for Android Termux. Featuring Galaxy S20 Snapdragon 865 4-Season 1280x720 benchmarks and direct workflow JSON downloads.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://uno-km.github.io/termux-diffusion/amfyui.html">
+  <meta property="og:url" content="https://uno-km.github.io/amv-diffusion/amfyui.html">
   <meta property="og:image" content="assets/gallery/season4_winter_q8_opencl_1280x720.png">
 
   <link rel="stylesheet" href="/shared/lib-style.css">
@@ -210,7 +210,7 @@
 
       <!-- Breadcrumbs -->
       <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
-        <a href="index.html" style="color: var(--text-muted); text-decoration: none;">Termux-Diffusion</a> &gt;
+        <a href="index.html" style="color: var(--text-muted); text-decoration: none;">AMV-Diffusion</a> &gt;
         <span style="color: var(--text-main); font-weight: 600;">AmfyUI Mobile Studio &amp; ComfyUI DAG</span>
       </div>
 
@@ -219,7 +219,7 @@
 
       <!-- Key Callout -->
       <div class="alert alert-tip">
-        <span class="alert-title">🚀 Termux-Diffusion v2.0.0 Milestone: AmfyUI Production Release</span>
+        <span class="alert-title">🚀 AMV-Diffusion v2.0.0 Milestone: AmfyUI Production Release</span>
         <p>AmfyUI eliminates the multi-gigabyte Python/PyTorch desktop footprint. Built directly on top of Android Bionic libc and native ARM64 NEON / Qualcomm Adreno OpenCL compute kernels, AmfyUI executes full ComfyUI JSON DAG node graphs natively on your smartphone with deterministic VRAM caps and Zero-LMK stability.</p>
       </div>
 
@@ -337,10 +337,10 @@
       <p>AmfyUI runs an interactive web studio right inside Android Chrome or Samsung Internet. Launch the server from Termux terminal:</p>
 
       <pre><code># 1. Launch AmfyUI Mobile Studio (Default Port: 11553)
-termux-diffusion ui
+amv-diffusion ui
 
 # Or specify custom port and network interface:
-termux-diffusion ui --port 8188 --host 0.0.0.0</code></pre>
+amv-diffusion ui --port 8188 --host 0.0.0.0</code></pre>
 
       <div class="node-graph-mockup">
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #374151; padding-bottom: 10px; margin-bottom: 15px;">
@@ -610,15 +610,15 @@ termux-diffusion ui --port 8188 --host 0.0.0.0</code></pre>
 
       <h4>Executing Workflow via Terminal CLI</h4>
       <pre><code># Run workflow file end-to-end with real-time progress
-termux-diffusion workflow run workflows/test2_s20_opencl_winter.json \
+amv-diffusion workflow run workflows/test2_s20_opencl_winter.json \
   --device opencl \
   --output-dir /sdcard/Pictures/TermuxDiffusion
 
 # Validate and inspect workflow topology before execution
-termux-diffusion workflow inspect workflows/test1_s20_cpu_spring.json</code></pre>
+amv-diffusion workflow inspect workflows/test1_s20_cpu_spring.json</code></pre>
 
       <h4>Executing Workflow via Python SDK</h4>
-      <pre><code>from termux_diffusion.workflow import WorkflowExecutor
+      <pre><code>from amv_diffusion.workflow import WorkflowExecutor
 
 # Execute ComfyUI DAG programmatically
 executor = WorkflowExecutor()

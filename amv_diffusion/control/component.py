@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
 """
-termux_diffusion.control.component
+amv_diffusion.control.component
 AMEVA Component Protocol v1 — DiffusionControl
 
 model_id는 파일명이 아닌 Pipeline Manifest를 가리킵니다.
@@ -25,13 +25,13 @@ from ameva_component.control import ComponentControl
 
 class DiffusionControl(ComponentControl):
     """
-    termux-diffusion ComponentControl.
+    amv-diffusion ComponentControl.
 
     model_id = Pipeline Manifest ID (단일 파일명 아님).
     기존 installer.run_doctor(), hub.DEFAULT_PRESETS를 Adapter로 연결.
     """
 
-    COMPONENT_ID   = "termux-diffusion"
+    COMPONENT_ID   = "amv-diffusion"
     COMPONENT_TYPE = "diffusion"
     CAPABILITIES   = ("image.generate",)
 
@@ -44,12 +44,12 @@ class DiffusionControl(ComponentControl):
         self._inst_reg   = InstanceRegistry(self.COMPONENT_ID)
         self._act_lock   = ActivationLock()
         # Phase 4: Heartbeat Writer
-        from termux_diffusion.control.status import DiffusionStatusWriter
+        from amv_diffusion.control.status import DiffusionStatusWriter
         self._heartbeat = DiffusionStatusWriter(self)
 
     def _get_version(self) -> str:
         try:
-            from termux_diffusion import __version__; return __version__
+            from amv_diffusion import __version__; return __version__
         except Exception: return "1.3.2"
 
     def component_info(self) -> dict:
@@ -108,7 +108,7 @@ class DiffusionControl(ComponentControl):
         }
 
     # DEFAULT_PID_FILE: COMPONENT_ID 기반 표준 경로
-    DEFAULT_PID_FILE: Path = Path.home() / ".local" / "run" / "termux-diffusion.pid"
+    DEFAULT_PID_FILE: Path = Path.home() / ".local" / "run" / "amv-diffusion.pid"
 
     def _check_pid(self) -> dict[str, Any]:
         """BLOCKER 1: PID 파일에서 sd-cli 프로세스 생존 여부 확인.
@@ -176,7 +176,7 @@ class DiffusionControl(ComponentControl):
     def _check_engine_binary(self) -> bool:
         """엔진 바이너리 존재 여부만 확인 — 실행 금지."""
         try:
-            from termux_diffusion.installer import provision_engine
+            from amv_diffusion.installer import provision_engine
             return True  # 모듈 import 성공 = 설치 가능 상태
         except ImportError:
             return False  # Allowed: engine not installed -> binary check fails-closed.
@@ -185,7 +185,7 @@ class DiffusionControl(ComponentControl):
         """기존 installer.run_doctor() 전체 실행."""
         lite = self.doctor_lite()
         try:
-            from termux_diffusion.installer import run_doctor
+            from amv_diffusion.installer import run_doctor
             result = run_doctor()
             lite["full_doctor"] = result if isinstance(result, dict) else {"output": str(result)}
         except Exception as e:
@@ -197,7 +197,7 @@ class DiffusionControl(ComponentControl):
         """Pipeline Manifest 기반 모델 목록 + hub.DEFAULT_PRESETS."""
         reg_map = {m["model_id"]: m for m in self._model_reg.list_all()}
         try:
-            from termux_diffusion.hub import DEFAULT_PRESETS, list_presets
+            from amv_diffusion.hub import DEFAULT_PRESETS, list_presets
             for preset_id, preset_info in DEFAULT_PRESETS.items():
                 if preset_id not in reg_map:
                     reg_map[preset_id] = {

@@ -1,17 +1,17 @@
 # docs/doc.config.yaml
-name: "Termux-Diffusion"
-package_name_pypi: "termux-diffusion"
-package_name_npm: "termux-diffusion"
+name: "AMV-Diffusion"
+package_name_pypi: "amv-diffusion"
+package_name_npm: "amv-diffusion"
 version: "v1.4.3"
 release_name: "Dual-Engine Production Release"
 license: "Apache-2.0"
 platform: "Android ARM64 / Samsung Galaxy A35 & S21"
-github_repo_url: "https://github.com/uno-km/termux-diffusion"
+github_repo_url: "https://github.com/uno-km/amv-diffusion"
 
 tagline_en: "Native On-Device Stable Diffusion Runtime Utilizing Device Resources for Android Termux"
 tagline_ko: "디바이스 리소스를 활용한 Android Termux 네이티브 온디바이스 Stable Diffusion 런타임"
 
-quick_install_cmd: "pip install termux-diffusion\n# or: npm install termux-diffusion"
+quick_install_cmd: "pip install amv-diffusion\n# or: npm install amv-diffusion"
 
 why_challenge_en: "Generating AI images on mobile devices typically requires cloud API dependencies or heavy virtualized container layers (PRoot) that quickly exceed RAM limits."
 why_challenge_ko: "모바일 환경에서 AI 이미지 생성은 클라우드 API 의존성을 요구하거나 무거운 가상화(PRoot) 계층으로 인해 RAM 한계를 초과하여 강제 종료됩니다."
@@ -45,7 +45,7 @@ matrix_table:
     status: "Production"
 
 code_example_py: |
-  import termux_diffusion as td
+  import amv_diffusion as td
 
   # 1. Generate image on Android hardware
   image_path = td.generate(
@@ -56,7 +56,7 @@ code_example_py: |
   print(f"Generated and saved to Gallery: {image_path}")
 
 code_example_js: |
-  import { generate } from "termux-diffusion";
+  import { generate } from "amv-diffusion";
 
   const result = await generate({
     prompt: "Cyberpunk Seoul city at night, neon lights, 8k",

@@ -10,8 +10,8 @@ import pytest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-from termux_diffusion.core import generate, async_generate, GenerationResult, _safe_kill_process
-from termux_diffusion.exceptions import (
+from amv_diffusion.core import generate, async_generate, GenerationResult, _safe_kill_process
+from amv_diffusion.exceptions import (
     InferenceTimeoutError,
     ModelNotFoundError,
     OOMRiskError,
@@ -29,8 +29,8 @@ def test_empty_prompt_validation():
 
 
 def test_invalid_model_preset_raises():
-    with patch("termux_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")):
+    with patch("amv_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")):
         with pytest.raises(ModelNotFoundError):
             generate("prompt", model="non_existent_preset_xyz_123")
 
@@ -56,12 +56,12 @@ def test_low_ram_guard_emits_warning_without_blocking(tmp_path):
         return 0
     mock_proc.wait = fake_wait
 
-    with patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(False, "Low memory test warning")), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
-         patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.subprocess.Popen", return_value=mock_proc), \
-         patch("termux_diffusion.core.export_to_android_gallery", return_value=dummy_output):
+    with patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(False, "Low memory test warning")), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
+         patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.subprocess.Popen", return_value=mock_proc), \
+         patch("amv_diffusion.core.export_to_android_gallery", return_value=dummy_output):
         res = generate("a cyberpunk city", output=str(dummy_output), low_ram_guard=True)
         assert res.path == dummy_output.resolve()
 
@@ -84,11 +84,11 @@ def test_generate_mock_successful_execution(tmp_path):
 
     mock_proc.wait.side_effect = fake_wait
 
-    with patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
-         patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.subprocess.Popen", return_value=mock_proc), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")):
+    with patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
+         patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.subprocess.Popen", return_value=mock_proc), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")):
 
         result = generate(
             prompt="a futuristic galaxy robot",
@@ -124,11 +124,11 @@ def test_generate_mock_process_failure(tmp_path):
     mock_proc.wait.return_value = None
     mock_proc.communicate.return_value = ("", "")
 
-    with patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
-         patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.subprocess.Popen", return_value=mock_proc), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")):
+    with patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
+         patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.subprocess.Popen", return_value=mock_proc), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")):
 
         with pytest.raises(TermuxDiffusionError, match="Engine process failed with return code 1"):
             generate(
@@ -152,11 +152,11 @@ def test_generate_mock_timeout_expired(tmp_path):
     mock_proc.wait.side_effect = subprocess.TimeoutExpired(cmd=["sd-cli"], timeout=1)
     mock_proc.communicate.return_value = ("", "")
 
-    with patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
-         patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.subprocess.Popen", return_value=mock_proc), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")):
+    with patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
+         patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.subprocess.Popen", return_value=mock_proc), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")):
 
         with pytest.raises(InferenceTimeoutError, match="timed out"):
             generate(
@@ -215,11 +215,11 @@ async def test_async_generate_mock(tmp_path):
 
     mock_proc.wait.side_effect = fake_wait
 
-    with patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
-         patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.subprocess.Popen", return_value=mock_proc), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")):
+    with patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
+         patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.subprocess.Popen", return_value=mock_proc), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")):
 
         res = await async_generate(
             prompt="async test prompt",
@@ -234,7 +234,7 @@ async def test_async_generate_mock(tmp_path):
 
 def test_negative_prompt_configuration():
     """Test get_default_negative_prompt and set_default_negative_prompt."""
-    from termux_diffusion.core import (
+    from amv_diffusion.core import (
         get_default_negative_prompt,
         set_default_negative_prompt,
         get_quality_guard_negative_prompt,
@@ -264,9 +264,9 @@ def test_generate_missing_engine_no_overreach(tmp_path):
     dummy_model.write_bytes(b"GGUF" + b"\x00" * 32)
     dummy_out = tmp_path / "out.png"
 
-    with patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=None), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")):
+    with patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=None), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")):
 
         with pytest.raises(ProvisioningError, match="Native 'sd-cli' binary not found"):
             generate(
@@ -296,12 +296,12 @@ async def test_async_generate_cancellation_kills_child_process(tmp_path):
     mock_proc.returncode = 0
     mock_proc.killed = False
 
-    with patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
-         patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
-         patch("termux_diffusion.core.subprocess.Popen", return_value=mock_proc), \
-         patch("termux_diffusion.core._safe_kill_process") as mock_kill:
+    with patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
+         patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
+         patch("amv_diffusion.core.subprocess.Popen", return_value=mock_proc), \
+         patch("amv_diffusion.core._safe_kill_process") as mock_kill:
 
         task = asyncio.create_task(
             async_generate(
@@ -339,11 +339,11 @@ async def test_async_generate_real_process_cancellation_kills_os_pid(tmp_path):
         real_proc_holder.append(p)
         return p
 
-    with patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=Path(sys.executable)), \
-         patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
-         patch("termux_diffusion.core.subprocess.Popen", side_effect=real_popen_stub):
+    with patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=Path(sys.executable)), \
+         patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
+         patch("amv_diffusion.core.subprocess.Popen", side_effect=real_popen_stub):
 
         task = asyncio.create_task(
             async_generate(
@@ -390,12 +390,12 @@ def test_advanced_parameters_cmd_generation(tmp_path):
         dummy_out.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
         return mock_proc
 
-    with patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
-         patch("termux_diffusion.core.subprocess.Popen", side_effect=fake_popen), \
-         patch("termux_diffusion.core.export_to_android_gallery", return_value=dummy_out):
+    with patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
+         patch("amv_diffusion.core.subprocess.Popen", side_effect=fake_popen), \
+         patch("amv_diffusion.core.export_to_android_gallery", return_value=dummy_out):
 
         res = generate(
             prompt="cyberpunk warrior",
@@ -426,10 +426,10 @@ def test_img2img_missing_file_raises_filenotfound(tmp_path):
     dummy_model = tmp_path / "model.gguf"
     dummy_model.write_bytes(b"GGUF" + b"\x00" * 32)
 
-    with patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")):
+    with patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")):
 
         with pytest.raises(FileNotFoundError, match="Img2Img source image file does not exist"):
             generate("convert sketch", model=str(dummy_model), init_img=tmp_path / "non_existent.png")
@@ -455,12 +455,12 @@ def test_img2img_strength_clamping(tmp_path):
         dummy_out.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
         return mock_proc
 
-    with patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
-         patch("termux_diffusion.core.subprocess.Popen", side_effect=fake_popen), \
-         patch("termux_diffusion.core.export_to_android_gallery", return_value=dummy_out):
+    with patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
+         patch("amv_diffusion.core.subprocess.Popen", side_effect=fake_popen), \
+         patch("amv_diffusion.core.export_to_android_gallery", return_value=dummy_out):
 
         res = generate(
             prompt="convert sketch",
@@ -495,12 +495,12 @@ def test_clip_skip_clamping(tmp_path):
         dummy_out.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
         return mock_proc
 
-    with patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
-         patch("termux_diffusion.core.subprocess.Popen", side_effect=fake_popen), \
-         patch("termux_diffusion.core.export_to_android_gallery", return_value=dummy_out):
+    with patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
+         patch("amv_diffusion.core.subprocess.Popen", side_effect=fake_popen), \
+         patch("amv_diffusion.core.export_to_android_gallery", return_value=dummy_out):
 
         res = generate(
             prompt="anime portrait",
@@ -534,11 +534,11 @@ def test_strict_vulkan_failure_raises(tmp_path):
         mock_proc.communicate.return_value = ("", "")
         return mock_proc
 
-    with patch("termux_diffusion.hardware.resolve_device_backend", return_value=("vulkan", 99)), \
-         patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
-         patch("termux_diffusion.core.subprocess.Popen", side_effect=fake_popen_no_devices):
+    with patch("amv_diffusion.hardware.resolve_device_backend", return_value=("vulkan", 99)), \
+         patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
+         patch("amv_diffusion.core.subprocess.Popen", side_effect=fake_popen_no_devices):
 
         with pytest.raises(TermuxDiffusionError, match="Strict Vulkan execution mode requested"):
             generate(

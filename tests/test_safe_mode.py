@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from unittest.mock import patch, MagicMock
 
-from termux_diffusion.core import GPUDutyCycleController, generate
-from termux_diffusion.hardware import TermuxExecutionGuard
-from termux_diffusion.cli import main
+from amv_diffusion.core import GPUDutyCycleController, generate
+from amv_diffusion.hardware import TermuxExecutionGuard
+from amv_diffusion.cli import main
 
 
 def test_duty_cycle_controller_clamp_and_enable():
@@ -56,11 +56,11 @@ def test_termux_execution_guard_safe_mode():
 
 
 def test_generate_safe_mode_defaults():
-    with patch("termux_diffusion.core.subprocess.Popen") as mock_popen, \
-         patch("termux_diffusion.core.locate_sd_cli") as mock_locate, \
-         patch("termux_diffusion.core.resolve_model_path", return_value=Path("/models/realistic.gguf")), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
-         patch("termux_diffusion.core.export_to_android_gallery", return_value=None):
+    with patch("amv_diffusion.core.subprocess.Popen") as mock_popen, \
+         patch("amv_diffusion.core.locate_sd_cli") as mock_locate, \
+         patch("amv_diffusion.core.resolve_model_path", return_value=Path("/models/realistic.gguf")), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
+         patch("amv_diffusion.core.export_to_android_gallery", return_value=None):
 
         mock_locate.return_value = "/bin/sd-cli"
         mock_proc = MagicMock()
@@ -84,7 +84,7 @@ def test_generate_safe_mode_defaults():
 
 
 def test_cli_safe_mode_args():
-    with patch("termux_diffusion.cli.generate") as mock_gen:
+    with patch("amv_diffusion.cli.generate") as mock_gen:
         mock_gen.return_value = MagicMock(path=MagicMock(exists=lambda: True))
 
         # Test --safe-mode flag

@@ -5,10 +5,10 @@
 from unittest.mock import patch
 import pytest
 
-from termux_diffusion.core import (
+from amv_diffusion.core import (
     resolve_vram_and_streaming_policy,
 )
-from termux_diffusion.hardware import (
+from amv_diffusion.hardware import (
     TermuxExecutionGuard,
 )
 
@@ -39,7 +39,7 @@ def test_vram_policy_user_explicit_custom_budget():
 
 def test_vram_policy_tier1_flagship_ample_ram():
     """Flagship devices with vast unpinned physical DRAM holding entire pipeline in non-swappable DMA-BUF."""
-    with patch("termux_diffusion.core.get_kernel_physical_memory_gb", return_value=(15.5, 9.2)):
+    with patch("amv_diffusion.core.get_kernel_physical_memory_gb", return_value=(15.5, 9.2)):
         vram, stream, reason = resolve_vram_and_streaming_policy(
             user_max_vram=None,
             user_stream_layers=False,
@@ -55,7 +55,7 @@ def test_vram_policy_tier1_flagship_ample_ram():
 
 def test_vram_policy_tier1_compact_model_on_8gb():
     """8GB devices with 3.2GB available RAM auto-select Tier 1 for compact standalone models (e.g. SDXS ~650MB)."""
-    with patch("termux_diffusion.core.get_kernel_physical_memory_gb", return_value=(7.03, 3.2)):
+    with patch("amv_diffusion.core.get_kernel_physical_memory_gb", return_value=(7.03, 3.2)):
         vram, stream, reason = resolve_vram_and_streaming_policy(
             user_max_vram=None,
             user_stream_layers=False,
@@ -70,7 +70,7 @@ def test_vram_policy_tier1_compact_model_on_8gb():
 
 def test_vram_policy_tier2_s20_12gb_dit_balanced():
     """12GB S20 (5.6GB avail DRAM) safely absorbs heavy co-resident DiT + LLM in Tier 2 Chunk Buffer without streaming."""
-    with patch("termux_diffusion.core.get_kernel_physical_memory_gb", return_value=(10.35, 5.6)):
+    with patch("amv_diffusion.core.get_kernel_physical_memory_gb", return_value=(10.35, 5.6)):
         vram, stream, reason = resolve_vram_and_streaming_policy(
             user_max_vram=None,
             user_stream_layers=False,
@@ -85,7 +85,7 @@ def test_vram_policy_tier2_s20_12gb_dit_balanced():
 
 def test_vram_policy_tier3_s21_8gb_lmkd_defense():
     """8GB S21 (3.14GB avail DRAM) with co-resident DiT + LLM (5.4GB total) must strictly fall back to Tier 3 Lifeboat."""
-    with patch("termux_diffusion.core.get_kernel_physical_memory_gb", return_value=(7.03, 3.14)):
+    with patch("amv_diffusion.core.get_kernel_physical_memory_gb", return_value=(7.03, 3.14)):
         vram, stream, reason = resolve_vram_and_streaming_policy(
             user_max_vram=None,
             user_stream_layers=False,
@@ -101,7 +101,7 @@ def test_vram_policy_tier3_s21_8gb_lmkd_defense():
 
 def test_vram_policy_tier3_a35_6gb_constrained():
     """6GB A35 (1.8GB avail DRAM) strictly falls back to Tier 3 Lifeboat streaming to avoid immediate lmkd SIGKILL."""
-    with patch("termux_diffusion.core.get_kernel_physical_memory_gb", return_value=(5.5, 1.8)):
+    with patch("amv_diffusion.core.get_kernel_physical_memory_gb", return_value=(5.5, 1.8)):
         vram, stream, reason = resolve_vram_and_streaming_policy(
             user_max_vram=None,
             user_stream_layers=False,
@@ -116,7 +116,7 @@ def test_vram_policy_tier3_a35_6gb_constrained():
 
 def test_termux_execution_guard_context_lifecycle():
     """TermuxExecutionGuard context manager must enter and exit safely without raising."""
-    with patch("termux_diffusion.hardware.is_termux", return_value=False):
+    with patch("amv_diffusion.hardware.is_termux", return_value=False):
         with TermuxExecutionGuard(enable_wake_lock=True, boost_priority=True) as guard:
             assert guard is not None
             assert guard.wake_lock_acquired is False

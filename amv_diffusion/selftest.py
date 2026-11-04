@@ -13,7 +13,7 @@ from typing import Dict, List, Optional, Tuple
 
 from .exceptions import TermuxDiffusionError
 
-logger = logging.getLogger("termux_diffusion.selftest")
+logger = logging.getLogger("amv_diffusion.selftest")
 
 
 @dataclass
@@ -80,7 +80,7 @@ def run_binary_self_test(
     # Stage 1: Load Test (sd-cli --help)
     # Verifies Bionic dynamic linker, glibc/bionic ABI, no SIGILL, valid executable.
     # --------------------------------------------------------------------------
-    print(f"[termux-diffusion] Stage 1 Self-Test: Verifying binary load ({binary_path.name} --help)...")
+    print(f"[amv-diffusion] Stage 1 Self-Test: Verifying binary load ({binary_path.name} --help)...")
     try:
         res = subprocess.run(
             [str(binary_path), "--help"],
@@ -118,7 +118,7 @@ def run_binary_self_test(
         return result
 
     # [수정] Vulkan 백엔드 실측 검증: ameva-runtime 연동 및 Native Binary Probe
-    print(f"[termux-diffusion] Stage 2 Self-Test: Vulkan runtime validation ({binary_path.name})...")
+    print(f"[amv-diffusion] Stage 2 Self-Test: Vulkan runtime validation ({binary_path.name})...")
     try:
         # 1. Native Binary Device List Probe (Ground Truth ABI check)
         vk_device_found = False
@@ -162,7 +162,7 @@ def run_binary_self_test(
             result.stage2_probe_passed = True
             result.stage3_compute_passed = True
             detected_label = dev_name or 'Physical Vulkan GPU'
-            print(f"[termux-diffusion] Stage 1-3 Self-Test: Vulkan Backend ({detected_label}) validated.")
+            print(f"[amv-diffusion] Stage 1-3 Self-Test: Vulkan Backend ({detected_label}) validated.")
         else:
             result.stage2_probe_passed = False
             result.stage3_compute_passed = False

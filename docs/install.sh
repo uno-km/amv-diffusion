@@ -1,11 +1,11 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
-# 1-Click Automated Zero-Touch Installer for termux-diffusion (Python Edition)
+# 1-Click Automated Zero-Touch Installer for amv-diffusion (Python Edition)
 set -e
 
 echo "==================================================================="
-echo "🎨 termux-diffusion: 1-Click Automated Setup for Samsung Galaxy & Termux"
+echo "🎨 amv-diffusion: 1-Click Automated Setup for Samsung Galaxy & Termux"
 echo "==================================================================="
 
 # 1. Request Android storage access
@@ -17,16 +17,16 @@ echo "📦 [2/4] Installing Python, clang, cmake, git, termux-api via pkg..."
 pkg update -y
 pkg install -y python clang cmake git termux-api wget
 
-# 3. Install termux-diffusion via pip
-echo "🐍 [3/4] Installing termux-diffusion Python package..."
-pip install --upgrade termux-diffusion
+# 3. Install amv-diffusion via pip
+echo "🐍 [3/4] Installing amv-diffusion Python package..."
+pip install --upgrade amv-diffusion
 
 # 4. Provision native C++ ARM64 engine
 echo "⚙️ [4/4] Provisioning and compiling native Bionic ARM64 engine..."
-termux-diffusion-install
+amv-diffusion-install
 
 echo "==================================================================="
-echo "✨ [termux-diffusion] Setup Completed Successfully!"
+echo "✨ [amv-diffusion] Setup Completed Successfully!"
 echo "🚀 Try running:"
-echo '   termux-diffusion generate "happy cat" -m speed'
+echo '   amv-diffusion generate "happy cat" -m speed'
 echo "==================================================================="

@@ -2,13 +2,13 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
 # ==============================================================================
-# termux-diffusion Universal One-Line Bootstrap Installer
-# Usage: curl -sL https://raw.githubusercontent.com/uno-km/termux-diffusion/main/scripts/install.sh | bash
+# amv-diffusion Universal One-Line Bootstrap Installer
+# Usage: curl -sL https://raw.githubusercontent.com/uno-km/amv-diffusion/main/scripts/install.sh | bash
 # ==============================================================================
 set -euo pipefail
 
 echo "================================================================="
-echo " [AMEVA Foundation] termux-diffusion One-Line Installation Guard"
+echo " [AMEVA Foundation] amv-diffusion One-Line Installation Guard"
 echo "================================================================="
 
 # 1. Check Platform & Architecture
@@ -56,29 +56,29 @@ if [ "${IS_TERMUX}" = "true" ] && command -v pkg >/dev/null 2>&1; then
 fi
 
 # 4. Install Python & Node.js Core Packages
-echo "-> Installing Python packages (ameva-runtime, termux-diffusion)..."
+echo "-> Installing Python packages (ameva-runtime, amv-diffusion)..."
 python -m pip install setuptools wheel
-python -m pip install --upgrade ameva-runtime termux-diffusion
+python -m pip install --upgrade ameva-runtime amv-diffusion
 
 if command -v npm >/dev/null 2>&1; then
-    echo "-> Installing Node.js CLI (termux-diffusion)..."
-    npm install -g termux-diffusion || npm install termux-diffusion || true
+    echo "-> Installing Node.js CLI (amv-diffusion)..."
+    npm install -g amv-diffusion || npm install amv-diffusion || true
 fi
 
 # 5. Provision Native Engine & Run Doctor Diagnostics
 echo "-> Provisioning native C++ engine (sd-cli) and running Self-Test..."
-if command -v termux-diffusion >/dev/null 2>&1; then
-    termux-diffusion install --backend auto || true
+if command -v amv-diffusion >/dev/null 2>&1; then
+    amv-diffusion install --backend auto || true
     echo ""
-    termux-diffusion doctor || true
-elif [ -f "${HOME}/.local/bin/termux-diffusion" ]; then
-    "${HOME}/.local/bin/termux-diffusion" install --backend auto || true
+    amv-diffusion doctor || true
+elif [ -f "${HOME}/.local/bin/amv-diffusion" ]; then
+    "${HOME}/.local/bin/amv-diffusion" install --backend auto || true
     echo ""
-    "${HOME}/.local/bin/termux-diffusion" doctor || true
+    "${HOME}/.local/bin/amv-diffusion" doctor || true
 fi
 
 echo "================================================================="
-echo " [SUCCESS] termux-diffusion installation & validation completed!"
+echo " [SUCCESS] amv-diffusion installation & validation completed!"
 echo " Quick start:"
-echo "   termux-diffusion generate \"cyberpunk cat in neon city\" -m fast"
+echo "   amv-diffusion generate \"cyberpunk cat in neon city\" -m fast"
 echo "================================================================="

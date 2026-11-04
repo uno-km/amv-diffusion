@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch, MagicMock
 import pytest
 
-from termux_diffusion.engine import (
+from amv_diffusion.engine import (
     DiffusionEngine,
     DiffusionRuntime,
     get_binary_path,
@@ -41,7 +41,7 @@ def test_zero_silent_fallback_vulkan_never_returns_cpu_binary(tmp_path):
     cpu_bin = mock_bin_dir / "sd-cli"
     cpu_bin.touch(mode=0o755)
 
-    with patch("termux_diffusion.engine.get_engine_bin_dir", return_value=mock_bin_dir), \
+    with patch("amv_diffusion.engine.get_engine_bin_dir", return_value=mock_bin_dir), \
          patch("shutil.which", return_value=None):
         vk_result = get_binary_path(backend="vulkan")
         assert vk_result is None, "Vulkan backend must return None when sd-cli-vulkan is missing, never fallback to sd-cli"
@@ -57,8 +57,8 @@ def test_vulkan_binary_located_when_present(tmp_path):
     vk_bin = mock_bin_dir / "sd-cli-vulkan"
     vk_bin.touch(mode=0o755)
 
-    with patch("termux_diffusion.engine.get_engine_bin_dir", return_value=mock_bin_dir), \
-         patch("termux_diffusion.engine.TERMUX_PREFIX", str(tmp_path)):
+    with patch("amv_diffusion.engine.get_engine_bin_dir", return_value=mock_bin_dir), \
+         patch("amv_diffusion.engine.TERMUX_PREFIX", str(tmp_path)):
         res = get_binary_path(backend="vulkan")
         assert res is not None
         assert res.name == "sd-cli-vulkan"
@@ -88,7 +88,7 @@ def test_diffusion_engine_initialization_and_methods():
 
 def test_diffusion_engine_generate_delegation():
     engine = DiffusionEngine(model="sdxs", device="cpu")
-    with patch("termux_diffusion.core.generate") as mock_gen:
+    with patch("amv_diffusion.core.generate") as mock_gen:
         mock_gen.return_value = Path("/tmp/output.png")
         res = engine.generate("test prompt", steps=4)
         assert res == Path("/tmp/output.png")

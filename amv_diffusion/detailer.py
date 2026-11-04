@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
-"""Mobile FaceDetailer Module for Termux-Diffusion.
+"""Mobile FaceDetailer Module for AMV-Diffusion.
 
 Brings ComfyUI Impact Pack / ADetailer capability to mobile on-device diffusion:
 1. Detects facial bounding boxes in generated canvas using lightweight on-device vision.
@@ -18,7 +18,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-logger = logging.getLogger("termux_diffusion.detailer")
+logger = logging.getLogger("amv_diffusion.detailer")
 
 
 def calculate_iou(box1: Tuple[int, int, int, int], box2: Tuple[int, int, int, int]) -> float:
@@ -87,10 +87,10 @@ def detect_faces_on_image(
     np_img = np.array(pil_img)
     candidate_boxes: List[Tuple[int, int, int, int]] = []
 
-    # Priority A: Check termux_vision (official AMEVA vision stack)
+    # Priority A: Check amv_vision (official AMEVA vision stack)
     try:
-        import termux_vision
-        detections = termux_vision.detect_faces(np_img)
+        import amv_vision
+        detections = amv_vision.detect_faces(np_img)
         for det in detections:
             bbox = getattr(det, "bbox", det)
             l = getattr(bbox, "left", None)
@@ -101,7 +101,7 @@ def detect_faces_on_image(
                 if (r - l) >= min_face_size and (b - t) >= min_face_size:
                     candidate_boxes.append((int(l), int(t), int(r), int(b)))
     except Exception as e:
-        logger.debug("termux_vision face detection skipped or failed: %s", e)
+        logger.debug("amv_vision face detection skipped or failed: %s", e)
 
     # Priority B: OpenCV Cascade / YuNet fallback if available
     if not candidate_boxes:
@@ -168,7 +168,7 @@ def refine_face_regions(
 
     Args:
         image_path: Path to the base generated image.
-        generator_func: The termux_diffusion.core.generate callable.
+        generator_func: The amv_diffusion.core.generate callable.
         prompt: Base generation prompt for contextual text conditioning.
         output_path: Destination path for the detailed image (overwrites image_path if None).
         strength: Denoising strength for localized face refinement (default: 0.35).

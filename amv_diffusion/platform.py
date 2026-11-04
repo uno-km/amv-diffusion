@@ -14,7 +14,7 @@ import urllib.parse
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-logger = logging.getLogger("termux_diffusion.platform")
+logger = logging.getLogger("amv_diffusion.platform")
 
 # Android Termux standard paths
 TERMUX_PREFIX = os.environ.get("PREFIX") or "/data/data/com.termux/files/usr"
@@ -144,7 +144,7 @@ def is_arm64() -> bool:
 
 
 def get_default_cache_dir() -> Path:
-    """Return root cache directory for termux-diffusion."""
+    """Return root cache directory for amv-diffusion."""
     env_cache = os.environ.get("TERMUX_DIFFUSION_CACHE")
     if env_cache:
         return Path(env_cache).resolve()

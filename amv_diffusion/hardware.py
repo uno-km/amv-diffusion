@@ -23,7 +23,7 @@ from typing import Dict, List, Optional, Tuple, Any
 from .exceptions import PlatformNotSupportedError, RuntimeRequiredError
 from .npu import NPUProfile, NPUVendor, detect_npu_capabilities, get_optimal_heterogeneous_pipeline
 
-logger = logging.getLogger("termux_diffusion.hardware")
+logger = logging.getLogger("amv_diffusion.hardware")
 
 
 class ComputeBackend(Enum):
@@ -250,7 +250,7 @@ def _probe_vulkan_driver() -> Optional[GPUDriverInfo]:
                 usable=True,
             )
     except Exception as e:
-        logger.debug("[termux-diffusion] ameva-runtime probe exception: %s", e)
+        logger.debug("[amv-diffusion] ameva-runtime probe exception: %s", e)
 
     # 안전 폴백: 시스템 기본 Bionic 경로 검사
     detected_path = _find_vulkan_driver_path()
@@ -458,7 +458,7 @@ def _require_gpu_runtime(requested_device: str) -> None:
         from ameva_device import AmevaRuntimeRequiredError, require_ameva_runtime
     except ImportError as exc:
         raise RuntimeRequiredError(
-            "[AMU_ERR_RUNTIME_REQUIRED] termux-diffusion: GPU execution (device='%s') needs ameva-runtime (AMUDA), "
+            "[AMU_ERR_RUNTIME_REQUIRED] amv-diffusion: GPU execution (device='%s') needs ameva-runtime (AMUDA), "
             "and the shared check library 'ameva-device-sdk' is missing from this installation.\n"
             "Nothing was run, and no CPU fallback was used.\n"
             "Install:\n"
@@ -469,7 +469,7 @@ def _require_gpu_runtime(requested_device: str) -> None:
         ) from exc
     try:
         require_ameva_runtime(
-            "termux-diffusion", "GPU execution (device='%s')" % requested_device,
+            "amv-diffusion", "GPU execution (device='%s')" % requested_device,
             min_version=GPU_RUNTIME_MIN_VERSION,
         )
     except AmevaRuntimeRequiredError as exc:
@@ -501,7 +501,7 @@ def resolve_device_backend(requested_device: str) -> Tuple[str, int]:
     if req == "auto":
         if ameva_mod is None:
             sys.stderr.write(
-                "[termux-diffusion] GPU not used: ameva-runtime (AMUDA) is not installed, so this run uses the CPU. "
+                "[amv-diffusion] GPU not used: ameva-runtime (AMUDA) is not installed, so this run uses the CPU. "
                 "To enable the GPU: pip install ameva-runtime (https://github.com/uno-km/ameva-runtime-releases)\n"
             )
             sys.stderr.flush()
@@ -737,7 +737,7 @@ def is_android() -> bool:
 
 
 def detect_hardware() -> HardwareProfile:
-    """Standard Unified Hardware Detection for termux-diffusion."""
+    """Standard Unified Hardware Detection for amv-diffusion."""
     return detect_hardware_profile()
 
 
@@ -745,12 +745,12 @@ resolve_device = resolve_device_backend
 
 
 def get_optimal_threads() -> int:
-    """Standard Unified Optimal Threads Calculator for termux-diffusion."""
+    """Standard Unified Optimal Threads Calculator for amv-diffusion."""
     return detect_hardware().recommended_threads
 
 
 def bind_hardware(engine: Any, requested_device: str = "auto", **kwargs) -> Optional[Any]:
-    """Standard Unified Hardware Binding Interface for termux-diffusion."""
+    """Standard Unified Hardware Binding Interface for amv-diffusion."""
     device, ngl = resolve_device_backend(requested_device)
     if hasattr(engine, "device"):
         setattr(engine, "device", device)

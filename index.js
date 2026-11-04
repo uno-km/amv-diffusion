@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0 OR Commercial-License
  */
 /**
- * termux-diffusion: Production On-Device AI Image Generation for Android Termux & Samsung Galaxy
+ * amv-diffusion: Production On-Device AI Image Generation for Android Termux & Samsung Galaxy
  * Dual-Engine (Node.js & TypeScript) Native Module with Vulkan/OpenCL & NPU/TPU Hardware Acceleration
  */
 
@@ -203,7 +203,7 @@ function probeFirstExistingLib(paths) {
         if (fs.statSync(p).size >= 1024) return p;
       } catch (err) {
         if (err.code === 'EACCES' || err.code === 'EPERM') {
-          console.warn(`[termux-diffusion] Notice: Library found at '${p}' but read access was denied (${err.code}).`);
+          console.warn(`[amv-diffusion] Notice: Library found at '${p}' but read access was denied (${err.code}).`);
         }
       }
     }
@@ -226,7 +226,7 @@ function readCpuinfoFeatures() {
   } catch (err) {
     // Debug logging for cpuinfo parsing failures
     if (process.env.DEBUG) {
-      console.debug('[termux-diffusion] Note: Could not parse /proc/cpuinfo:', err.message);
+      console.debug('[amv-diffusion] Note: Could not parse /proc/cpuinfo:', err.message);
     }
   }
   return [];
@@ -240,7 +240,7 @@ function getAndroidProp(key) {
     }
   } catch (err) {
     if (process.env.DEBUG) {
-      console.debug(`[termux-diffusion] getprop '${key}' note:`, err.message);
+      console.debug(`[amv-diffusion] getprop '${key}' note:`, err.message);
     }
   }
   return null;
@@ -402,7 +402,7 @@ function detectHardwareProfile() {
         }
       } catch (err) {
         if (err.code === 'EACCES' || err.code === 'EPERM') {
-          console.warn(`[termux-diffusion] Notice: Vulkan library found at '${p}' but read access was denied (${err.code}).`);
+          console.warn(`[amv-diffusion] Notice: Vulkan library found at '${p}' but read access was denied (${err.code}).`);
         }
       }
     }
@@ -422,7 +422,7 @@ function detectHardwareProfile() {
         }
       } catch (err) {
         if (err.code === 'EACCES' || err.code === 'EPERM') {
-          console.warn(`[termux-diffusion] Notice: OpenCL library found at '${p}' but read access was denied (${err.code}).`);
+          console.warn(`[amv-diffusion] Notice: OpenCL library found at '${p}' but read access was denied (${err.code}).`);
         }
       }
     }
@@ -544,7 +544,7 @@ function resolveDeviceBackend(requestedDevice) {
       ? `${profile.npuProfile.chipsetName} / ${profile.npuProfile.dspArchitecture}`
       : 'Hardware not detected';
     throw new Error(
-      `[termux-diffusion] Native NPU/TPU acceleration (${npuDesc}) requires Qualcomm QNN / LiteRT C++ Graph Runtime (scheduled for v2.0 roadmap). ` +
+      `[amv-diffusion] Native NPU/TPU acceleration (${npuDesc}) requires Qualcomm QNN / LiteRT C++ Graph Runtime (scheduled for v2.0 roadmap). ` +
       `Currently, full hardware acceleration is supported via Vulkan GPU (device='vulkan') and ARM NEON (device='cpu'). ` +
       `Please use device='vulkan' or device='auto'.`
     );
@@ -585,7 +585,7 @@ function resolveDeviceBackend(requestedDevice) {
       return { effectiveDevice: 'opencl', nglLayers: 32 };
     }
     throw new Error(
-      "[termux-diffusion] OpenCL acceleration was explicitly requested (device='opencl'), " +
+      "[amv-diffusion] OpenCL acceleration was explicitly requested (device='opencl'), " +
       "but no accessible OpenCL driver (.so) was found on this system. " +
       "Execution halted strictly without silent fallback to prevent unexpected CPU execution."
     );
@@ -595,7 +595,7 @@ function resolveDeviceBackend(requestedDevice) {
     return { effectiveDevice: 'cpu', nglLayers: 0 };
   }
 
-  throw new Error(`[termux-diffusion] Unknown computing device '${requestedDevice}'. Supported: 'auto', 'cpu', 'vulkan', 'opencl'.`);
+  throw new Error(`[amv-diffusion] Unknown computing device '${requestedDevice}'. Supported: 'auto', 'cpu', 'vulkan', 'opencl'.`);
 }
 
 function getSdCliGpuArgs(device, ngl) {
@@ -642,7 +642,7 @@ function getMemoryInfo() {
       return metrics;
     } catch (err) {
       if (process.env.DEBUG) {
-        console.debug('[termux-diffusion] /proc/meminfo parse note:', err.message);
+        console.debug('[amv-diffusion] /proc/meminfo parse note:', err.message);
       }
     }
   }
@@ -819,7 +819,7 @@ async function downloadModel(modelNameOrUrl, options = {}) {
   }
 
   const tempPath = path.join(targetDir, `${targetFilename}.${process.pid}.part`);
-  console.log(`[Download] [termux-diffusion] Downloading model '${targetFilename}' (${downloadUrl})...`);
+  console.log(`[Download] [amv-diffusion] Downloading model '${targetFilename}' (${downloadUrl})...`);
 
   let redirectCount = 0;
   await new Promise((resolve, reject) => {
@@ -827,7 +827,7 @@ async function downloadModel(modelNameOrUrl, options = {}) {
       if (++redirectCount > 10) {
         return reject(new Error(`Too many HTTP redirects (exceeded limit of 10) while downloading: ${downloadUrl}`));
       }
-      const headers = { 'User-Agent': 'termux-diffusion-node/1.1.0' };
+      const headers = { 'User-Agent': 'amv-diffusion-node/1.1.0' };
       let existingBytes = 0;
 
       if (fs.existsSync(tempPath)) {
@@ -838,7 +838,7 @@ async function downloadModel(modelNameOrUrl, options = {}) {
           }
         } catch (err) {
           if (process.env.DEBUG) {
-            console.debug('[termux-diffusion] statSync tempPath note:', err.message);
+            console.debug('[amv-diffusion] statSync tempPath note:', err.message);
           }
         }
       }
@@ -852,13 +852,13 @@ async function downloadModel(modelNameOrUrl, options = {}) {
             try {
               fs.unlinkSync(tempPath);
             } catch (err) {
-              console.warn('[termux-diffusion] Notice: Failed removing invalid partial download file:', err.message);
+              console.warn('[amv-diffusion] Notice: Failed removing invalid partial download file:', err.message);
             }
           }
           return fetchUrl(currentUrl);
         }
         if ((res.statusCode === 429 || res.statusCode === 503)) {
-          console.warn(`[termux-diffusion] Notice: HTTP ${res.statusCode} Rate limited. Retrying in 2.0s...`);
+          console.warn(`[amv-diffusion] Notice: HTTP ${res.statusCode} Rate limited. Retrying in 2.0s...`);
           setTimeout(() => fetchUrl(currentUrl), 2000);
           return;
         }
@@ -896,7 +896,7 @@ async function downloadModel(modelNameOrUrl, options = {}) {
           fileStream.end(() => {
             process.stdout.write('\n');
             atomicReplaceFileSync(tempPath, finalPath);
-            console.log(`[OK] [termux-diffusion] Model downloaded & cached at: ${finalPath}`);
+            console.log(`[OK] [amv-diffusion] Model downloaded & cached at: ${finalPath}`);
             resolve(finalPath);
           });
         });
@@ -994,7 +994,7 @@ function exportToAndroidGallery(sourcePath, destinationName) {
     const destPath = path.join(destDir, destName);
 
     if (destDir === fallbackDir && isAndroidTermux() && !fs.existsSync(path.join(os.homedir(), 'storage'))) {
-      console.warn('[termux-diffusion] Android storage permission not granted. Image saved to app cache: ' + sourcePath + '. Run termux-setup-storage to auto-sync to Gallery.');
+      console.warn('[amv-diffusion] Android storage permission not granted. Image saved to app cache: ' + sourcePath + '. Run termux-setup-storage to auto-sync to Gallery.');
       return sourcePath;
     }
 
@@ -1006,12 +1006,12 @@ function exportToAndroidGallery(sourcePath, destinationName) {
       try {
         spawnSync('am', ['broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', `file://${destPath}`], { timeout: 3000 });
       } catch (e) {
-        console.warn('[termux-diffusion] Media scanner intent warning:', e.message);
+        console.warn('[amv-diffusion] Media scanner intent warning:', e.message);
       }
     }
     return destPath;
   } catch (err) {
-    console.warn('[termux-diffusion] Could not export to Galaxy gallery (permission missing? Run termux-setup-storage):', err.message);
+    console.warn('[amv-diffusion] Could not export to Galaxy gallery (permission missing? Run termux-setup-storage):', err.message);
     return null;
   }
 }
@@ -1024,7 +1024,7 @@ function provisionEngine(optionsOrForce = false) {
   const existing = locateSdCli();
   if (existing && !force) return existing;
 
-  console.log('[Start] [termux-diffusion] Running automated provisioner for native Bionic C++ engine...');
+  console.log('[Start] [amv-diffusion] Running automated provisioner for native Bionic C++ engine...');
 
   const binDir = path.join(os.homedir(), '.cache', 'termux-diffusion', 'bin');
   if (!fs.existsSync(binDir)) fs.mkdirSync(binDir, { recursive: true });
@@ -1044,9 +1044,9 @@ function provisionEngine(optionsOrForce = false) {
 
     const candidateUrls = [
       process.env.TERMUX_DIFFUSION_RELEASE_BASE ? `${process.env.TERMUX_DIFFUSION_RELEASE_BASE.replace(/\/+$/, '')}/sd-cli-cpu-android-arm64.tar.gz` : null,
-      process.env.TERMUX_DIFFUSION_RELEASE_TAG ? `https://github.com/uno-km/termux-diffusion/releases/download/${process.env.TERMUX_DIFFUSION_RELEASE_TAG.replace(/^v?/, 'v')}/sd-cli-cpu-android-arm64.tar.gz` : null,
-      'https://github.com/uno-km/termux-diffusion/releases/latest/download/sd-cli-cpu-android-arm64.tar.gz',
-      pkgVer ? `https://github.com/uno-km/termux-diffusion/releases/download/v${pkgVer}/sd-cli-cpu-android-arm64.tar.gz` : null,
+      process.env.TERMUX_DIFFUSION_RELEASE_TAG ? `https://github.com/uno-km/amv-diffusion/releases/download/${process.env.TERMUX_DIFFUSION_RELEASE_TAG.replace(/^v?/, 'v')}/sd-cli-cpu-android-arm64.tar.gz` : null,
+      'https://github.com/uno-km/amv-diffusion/releases/latest/download/sd-cli-cpu-android-arm64.tar.gz',
+      pkgVer ? `https://github.com/uno-km/amv-diffusion/releases/download/v${pkgVer}/sd-cli-cpu-android-arm64.tar.gz` : null,
       process.env.AMEVA_RELEASE_BASE ? `${process.env.AMEVA_RELEASE_BASE.replace(/\/+$/, '')}/sd-cli-cpu-android-arm64.tar.gz` : null
     ].filter(Boolean);
 
@@ -1086,9 +1086,9 @@ function provisionEngine(optionsOrForce = false) {
               if (!fs.existsSync(ompDest) || fs.statSync(ompDest).size < 100000) {
                 const ompUrls = [
                   process.env.TERMUX_DIFFUSION_RELEASE_BASE ? `${process.env.TERMUX_DIFFUSION_RELEASE_BASE.replace(/\/+$/, '')}/libomp-android-arm64.so` : null,
-                  process.env.TERMUX_DIFFUSION_RELEASE_TAG ? `https://github.com/uno-km/termux-diffusion/releases/download/${process.env.TERMUX_DIFFUSION_RELEASE_TAG.replace(/^v?/, 'v')}/libomp-android-arm64.so` : null,
-                  'https://github.com/uno-km/termux-diffusion/releases/latest/download/libomp-android-arm64.so',
-                  pkgVer ? `https://github.com/uno-km/termux-diffusion/releases/download/v${pkgVer}/libomp-android-arm64.so` : null
+                  process.env.TERMUX_DIFFUSION_RELEASE_TAG ? `https://github.com/uno-km/amv-diffusion/releases/download/${process.env.TERMUX_DIFFUSION_RELEASE_TAG.replace(/^v?/, 'v')}/libomp-android-arm64.so` : null,
+                  'https://github.com/uno-km/amv-diffusion/releases/latest/download/libomp-android-arm64.so',
+                  pkgVer ? `https://github.com/uno-km/amv-diffusion/releases/download/v${pkgVer}/libomp-android-arm64.so` : null
                 ].filter(Boolean);
                 for (const oUrl of ompUrls) {
                   try {
@@ -1134,9 +1134,9 @@ function provisionEngine(optionsOrForce = false) {
       "No precompiled binary was found locally and automated acquisition from GitHub Releases failed.\n" +
       "On-device compilation is disabled by default to prevent thermal throttling, excessive battery drain, and memory exhaustion.\n\n" +
       "--> ACTION REQUIRED:\n" +
-      "1. Ensure internet access to GitHub and run: 'npx termux-diffusion install'\n" +
+      "1. Ensure internet access to GitHub and run: 'npx amv-diffusion install'\n" +
       "2. Or manually download 'sd-cli-cpu-android-arm64.tar.gz' and 'libomp-android-arm64.so' from:\n" +
-      "     https://github.com/uno-km/termux-diffusion/releases/latest\n" +
+      "     https://github.com/uno-km/amv-diffusion/releases/latest\n" +
       "3. If you explicitly want to compile from C++ source on this device, you MUST specify:\n" +
       "     export TERMUX_DIFFUSION_ALLOW_SOURCE_BUILD=1\n" +
       "   and optionally set compilation cores:\n" +
@@ -1151,7 +1151,7 @@ function provisionEngine(optionsOrForce = false) {
     try {
       spawnSync('pkg', ['install', '-y', 'clang', 'make', 'cmake', 'git', 'termux-api', 'wget'], { stdio: 'inherit' });
     } catch (e) {
-      console.warn('[termux-diffusion] pkg install warning:', e.message);
+      console.warn('[amv-diffusion] pkg install warning:', e.message);
     }
   }
 
@@ -1207,7 +1207,7 @@ function provisionEngine(optionsOrForce = false) {
     fs.copyFileSync(compiled, tempTarget);
     fs.chmodSync(tempTarget, 0o755);
     atomicReplaceFileSync(tempTarget, target);
-    console.log(`[Done] [termux-diffusion] Engine provisioned successfully at: ${target}`);
+    console.log(`[Done] [amv-diffusion] Engine provisioned successfully at: ${target}`);
     return target;
   }
   throw new Error('Could not find compiled sd-cli binary in build directory.');
@@ -1249,7 +1249,7 @@ function safeKillProcess(proc, timeoutMs = 2000) {
   if (!proc || proc.killed || proc.exitCode !== null) return;
   const pid = proc.pid;
   if (!pid) return;
-  console.warn(`[termux-diffusion] Initiating child process termination (PID: ${pid})...`);
+  console.warn(`[amv-diffusion] Initiating child process termination (PID: ${pid})...`);
 
   try {
     // Step 1: Attempt graceful SIGTERM (to process group if POSIX)
@@ -1266,7 +1266,7 @@ function safeKillProcess(proc, timeoutMs = 2000) {
     // Step 2: Escalate to SIGKILL if still running
     const forceKillTimer = setTimeout(() => {
       if (proc.exitCode === null && !proc.killed) {
-        console.warn(`[termux-diffusion] Child process (PID: ${pid}) did not exit within ${timeoutMs}ms, escalating to SIGKILL...`);
+        console.warn(`[amv-diffusion] Child process (PID: ${pid}) did not exit within ${timeoutMs}ms, escalating to SIGKILL...`);
         try {
           if (process.platform !== 'win32') {
             try {
@@ -1278,14 +1278,14 @@ function safeKillProcess(proc, timeoutMs = 2000) {
             proc.kill('SIGKILL');
           }
         } catch (err) {
-          console.error(`[termux-diffusion] Error sending SIGKILL to PID ${pid}:`, err.message);
+          console.error(`[amv-diffusion] Error sending SIGKILL to PID ${pid}:`, err.message);
         }
       }
     }, timeoutMs);
 
     if (forceKillTimer.unref) forceKillTimer.unref();
   } catch (err) {
-    console.error(`[termux-diffusion] Error during child process termination (PID: ${pid}):`, err.message);
+    console.error(`[amv-diffusion] Error during child process termination (PID: ${pid}):`, err.message);
   }
 }
 
@@ -1370,7 +1370,7 @@ function generate(options) {
           spawnSync('termux-wake-unlock', [], { timeout: 1000 });
         } catch (e) {
           if (process.env.DEBUG) {
-            console.debug('[termux-diffusion] WakeLock release note:', e.message);
+            console.debug('[amv-diffusion] WakeLock release note:', e.message);
           }
         }
       }
@@ -1395,7 +1395,7 @@ function generate(options) {
   if (lowRamGuard) {
     const memCheck = checkMemorySafety(1200);
     if (!memCheck.safe) {
-      console.warn(`[termux-diffusion] Low RAM Warning: ${memCheck.message}`);
+      console.warn(`[amv-diffusion] Low RAM Warning: ${memCheck.message}`);
     }
   }
 
@@ -1417,7 +1417,7 @@ function generate(options) {
     if (VALID_SAMPLERS.has(sm)) {
       effectiveSampler = sm;
     } else {
-      console.warn(`[termux-diffusion] Invalid sampling_method '${rawSampler}'; falling back to engine default ('euler_a'). Valid: ${Array.from(VALID_SAMPLERS).join(', ')}`);
+      console.warn(`[amv-diffusion] Invalid sampling_method '${rawSampler}'; falling back to engine default ('euler_a'). Valid: ${Array.from(VALID_SAMPLERS).join(', ')}`);
     }
   }
 
@@ -1428,7 +1428,7 @@ function generate(options) {
     if (VALID_SCHEDULERS.has(sc)) {
       effectiveSchedule = sc;
     } else {
-      console.warn(`[termux-diffusion] Invalid schedule '${rawSchedule}'; falling back to engine default ('default'). Valid: ${Array.from(VALID_SCHEDULERS).join(', ')}`);
+      console.warn(`[amv-diffusion] Invalid schedule '${rawSchedule}'; falling back to engine default ('default'). Valid: ${Array.from(VALID_SCHEDULERS).join(', ')}`);
     }
   }
 
@@ -1440,17 +1440,17 @@ function generate(options) {
   if (rawInitImg && String(rawInitImg).trim()) {
     effectiveInitPath = path.resolve(String(rawInitImg).trim());
     if (!fs.existsSync(effectiveInitPath)) {
-      throw new Error(`[termux-diffusion] Img2Img source image file does not exist: ${effectiveInitPath}`);
+      throw new Error(`[amv-diffusion] Img2Img source image file does not exist: ${effectiveInitPath}`);
     }
 
     const rawStrength = options.strength;
     if (rawStrength !== undefined && rawStrength !== null) {
       const sNum = parseFloat(rawStrength);
       if (isNaN(sNum) || sNum < 0.0) {
-        console.warn(`[termux-diffusion] Img2Img strength (${rawStrength}) is below 0.0; auto-clamping to 0.0.`);
+        console.warn(`[amv-diffusion] Img2Img strength (${rawStrength}) is below 0.0; auto-clamping to 0.0.`);
         effectiveStrength = 0.0;
       } else if (sNum > 1.0) {
-        console.warn(`[termux-diffusion] Img2Img strength (${rawStrength}) is above 1.0; auto-clamping to 1.0.`);
+        console.warn(`[amv-diffusion] Img2Img strength (${rawStrength}) is above 1.0; auto-clamping to 1.0.`);
         effectiveStrength = 1.0;
       } else {
         effectiveStrength = sNum;
@@ -1465,7 +1465,7 @@ function generate(options) {
   if (rawLoraDir && String(rawLoraDir).trim()) {
     effectiveLoraPath = path.resolve(String(rawLoraDir).trim());
     if (!fs.existsSync(effectiveLoraPath)) {
-      throw new Error(`[termux-diffusion] LoRA directory does not exist: ${effectiveLoraPath}`);
+      throw new Error(`[amv-diffusion] LoRA directory does not exist: ${effectiveLoraPath}`);
     }
   }
 
@@ -1474,10 +1474,10 @@ function generate(options) {
   if (rawClipSkip !== undefined && rawClipSkip !== null) {
     const csNum = parseInt(rawClipSkip, 10);
     if (isNaN(csNum) || csNum < 1) {
-      console.warn(`[termux-diffusion] clip_skip (${rawClipSkip}) is below 1; auto-clamping to 1.`);
+      console.warn(`[amv-diffusion] clip_skip (${rawClipSkip}) is below 1; auto-clamping to 1.`);
       effectiveClipSkip = 1;
     } else if (csNum > 2) {
-      console.warn(`[termux-diffusion] clip_skip (${rawClipSkip}) is above standard 2; auto-clamping to 2.`);
+      console.warn(`[amv-diffusion] clip_skip (${rawClipSkip}) is above standard 2; auto-clamping to 2.`);
       effectiveClipSkip = 2;
     } else {
       effectiveClipSkip = csNum;
@@ -1491,14 +1491,14 @@ function generate(options) {
   if (rawControlNet && String(rawControlNet).trim()) {
     effectiveCnetPath = path.resolve(String(rawControlNet).trim());
     if (!fs.existsSync(effectiveCnetPath)) {
-      throw new Error(`[termux-diffusion] ControlNet model file does not exist: ${effectiveCnetPath}`);
+      throw new Error(`[amv-diffusion] ControlNet model file does not exist: ${effectiveCnetPath}`);
     }
 
     const rawControlImage = options.controlImage || options.control_image;
     if (rawControlImage && String(rawControlImage).trim()) {
       effectiveCimgPath = path.resolve(String(rawControlImage).trim());
       if (!fs.existsSync(effectiveCimgPath)) {
-        throw new Error(`[termux-diffusion] ControlNet control image does not exist: ${effectiveCimgPath}`);
+        throw new Error(`[amv-diffusion] ControlNet control image does not exist: ${effectiveCimgPath}`);
       }
     }
 
@@ -1506,10 +1506,10 @@ function generate(options) {
     if (rawCstrength !== undefined && rawCstrength !== null) {
       const csNum = parseFloat(rawCstrength);
       if (isNaN(csNum) || csNum < 0.0) {
-        console.warn(`[termux-diffusion] ControlNet strength (${rawCstrength}) is below 0.0; auto-clamping to 0.0.`);
+        console.warn(`[amv-diffusion] ControlNet strength (${rawCstrength}) is below 0.0; auto-clamping to 0.0.`);
         effectiveCstrength = 0.0;
       } else if (csNum > 2.0) {
-        console.warn(`[termux-diffusion] ControlNet strength (${rawCstrength}) is above 2.0; auto-clamping to 2.0.`);
+        console.warn(`[amv-diffusion] ControlNet strength (${rawCstrength}) is above 2.0; auto-clamping to 2.0.`);
         effectiveCstrength = 2.0;
       } else {
         effectiveCstrength = csNum;
@@ -1524,7 +1524,7 @@ function generate(options) {
   if (rawTaesd && String(rawTaesd).trim()) {
     effectiveTaesdPath = path.resolve(String(rawTaesd).trim());
     if (!fs.existsSync(effectiveTaesdPath)) {
-      throw new Error(`[termux-diffusion] TAESD model file does not exist: ${effectiveTaesdPath}`);
+      throw new Error(`[amv-diffusion] TAESD model file does not exist: ${effectiveTaesdPath}`);
     }
   }
 
@@ -1533,12 +1533,12 @@ function generate(options) {
 
   if (!sdCli) {
     if (options.autoProvision) {
-      console.log('[Start] [termux-diffusion] sd-cli binary not found in standard paths. Attempting auto-provisioning as requested...');
+      console.log('[Start] [amv-diffusion] sd-cli binary not found in standard paths. Attempting auto-provisioning as requested...');
       sdCli = provisionEngine();
     } else {
       throw new Error(
-        "[termux-diffusion] Native 'sd-cli' binary not found on this system. " +
-        "Please run 'npx termux-diffusion install' via CLI or pass '{ autoProvision: true }' to generate()."
+        "[amv-diffusion] Native 'sd-cli' binary not found on this system. " +
+        "Please run 'npx amv-diffusion install' via CLI or pass '{ autoProvision: true }' to generate()."
       );
     }
   }
@@ -1662,7 +1662,7 @@ function generate(options) {
   const gpuArgs = getSdCliGpuArgs(effectiveDevice, nglLayers);
   cmdArgs.push(...gpuArgs);
 
-  console.log(`[Render] [termux-diffusion] Rendering with '${model}' (${steps} steps, ${threads} threads, backend: ${effectiveDevice})...`);
+  console.log(`[Render] [amv-diffusion] Rendering with '${model}' (${steps} steps, ${threads} threads, backend: ${effectiveDevice})...`);
   const startTime = Date.now();
 
   if (isAndroidTermux()) {
@@ -1671,7 +1671,7 @@ function generate(options) {
       wakeLockAcquired = true;
     } catch (e) {
       if (process.env.DEBUG) {
-        console.debug('[termux-diffusion] WakeLock acquire note:', e.message);
+        console.debug('[amv-diffusion] WakeLock acquire note:', e.message);
       }
     }
   }
@@ -1797,11 +1797,11 @@ function generate(options) {
           try {
             galleryPath = exportToAndroidGallery(outPath);
           } catch (e) {
-            console.warn('[termux-diffusion] Gallery export note:', e.message);
+            console.warn('[amv-diffusion] Gallery export note:', e.message);
           }
         }
 
-        console.log(`[Done] [termux-diffusion] Image generated in ${elapsedSec.toFixed(1)}s -> ${outPath}`);
+        console.log(`[Done] [amv-diffusion] Image generated in ${elapsedSec.toFixed(1)}s -> ${outPath}`);
         if (galleryPath) {
           console.log(`[Gallery] [Samsung Gallery] Synchronized to: ${galleryPath}`);
         }
@@ -1867,7 +1867,7 @@ function launchAmfyUI(options = {}) {
   const port = options.port || 11553;
   const host = options.host || '0.0.0.0';
   const args = ['web', '-p', String(port), '-H', host];
-  return spawn('termux-diffusion', args, { stdio: 'inherit' });
+  return spawn('amv-diffusion', args, { stdio: 'inherit' });
 }
 
 const npmWorkflow = require('./npm/index.js');

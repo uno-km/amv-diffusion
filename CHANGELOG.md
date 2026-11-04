@@ -1,3 +1,16 @@
+# v3.0.0 (2026-11-04) — Python import name follows the amv-diffusion package name
+
+### Changed
+- The Python package is now `amv_diffusion` (previously `termux_diffusion`). Code, CLI entry points, scripts, docs and cross-package references use the amv-* names.
+- `import termux_diffusion` keeps working through a deprecated alias that returns the same module objects and emits a `DeprecationWarning`. The alias will be removed in a future major release.
+
+### Unchanged
+- On-disk cache and data directories (for example `~/.cache/termux-*`) keep their names, so models already downloaded on devices stay in use.
+- Termux platform commands (`termux-tts-speak`, `termux-wake-lock`, `termux-api`, ...) keep their names.
+- Prebuilt Vulkan release asset names (`termux-diffusion-vulkan-prebuilt-*`) are unchanged.
+
+---
+
 # v2.1.0 (2026-10-13) — Mobile Canva Studio & SurfaceFlinger Shield
 
 Integrated On-Device Mobile Canva Studio Engine (Magic Eraser, Magic Grab, Magic Expand, Multi-Layer Decomposition), SurfaceFlinger GPU duty-cycle crash shield, safe-by-default memory purger, and unified ameva-runtime GPU HAL routing.

@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
 """
-termux_diffusion.doctor
+amv_diffusion.doctor
 =======================
-Pre-flight diagnostics, hardware topology inspection, and system verification for termux-diffusion.
+Pre-flight diagnostics, hardware topology inspection, and system verification for amv-diffusion.
 """
 
 import os
@@ -20,7 +20,7 @@ from .platform import (
     check_memory_safety,
 )
 
-logger = logging.getLogger("termux_diffusion.doctor")
+logger = logging.getLogger("amv_diffusion.doctor")
 
 
 def run_doctor() -> bool:
@@ -28,7 +28,7 @@ def run_doctor() -> bool:
     from .engine import get_binary_path
 
     print("=" * 65)
-    print("[Doctor] [termux-diffusion] Pre-flight Diagnostic Doctor")
+    print("[Doctor] [amv-diffusion] Pre-flight Diagnostic Doctor")
     print("=" * 65)
 
     all_passed = True
@@ -61,7 +61,7 @@ def run_doctor() -> bool:
 
     # 6. Engine Binary
     engine = get_binary_path()
-    print(f"6. Native C++ Engine (sd-cli): {str(engine) + ' [OK]' if engine else 'Not Provisioned [FAIL] (Run termux-diffusion install)'}")
+    print(f"6. Native C++ Engine (sd-cli): {str(engine) + ' [OK]' if engine else 'Not Provisioned [FAIL] (Run amv-diffusion install)'}")
     if not engine:
         all_passed = False
 
@@ -123,6 +123,6 @@ def run_doctor() -> bool:
     if all_passed:
         print("All core diagnostics passed. System is ready for AI image generation.")
     else:
-        print("Some diagnostics need attention. Run 'termux-diffusion install' to resolve.")
+        print("Some diagnostics need attention. Run 'amv-diffusion install' to resolve.")
     print("=" * 65)
     return all_passed

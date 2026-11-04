@@ -1,2 +1,2 @@
-recursive-include termux_diffusion/data *
-include termux_diffusion/py.typed
+recursive-include amv_diffusion/data *
+include amv_diffusion/py.typed

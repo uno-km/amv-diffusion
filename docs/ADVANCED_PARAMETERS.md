@@ -1,6 +1,6 @@
-# Comprehensive Guide to Advanced Parameters in Termux-Diffusion
+# Comprehensive Guide to Advanced Parameters in AMV-Diffusion
 
-`termux-diffusion` exposes the full suite of high-precision diffusion controls powered by the native `sd-cli` (`stable-diffusion.cpp`) engine. This handbook details every advanced parameter, supported values, boundary clamping rules, and production code examples for **Python SDK**, **Node.js SDK**, and **Terminal CLI**.
+`amv-diffusion` exposes the full suite of high-precision diffusion controls powered by the native `sd-cli` (`stable-diffusion.cpp`) engine. This handbook details every advanced parameter, supported values, boundary clamping rules, and production code examples for **Python SDK**, **Node.js SDK**, and **Terminal CLI**.
 
 ---
 
@@ -43,7 +43,7 @@
 ### Code Examples:
 ```python
 # Python SDK
-from termux_diffusion import generate
+from amv_diffusion import generate
 
 result = generate(
     "hyperrealistic portrait of a cyborg samurai, neon lighting, 8k",
@@ -57,7 +57,7 @@ result = generate(
 
 ```javascript
 // Node.js SDK
-const { generate } = require('termux-diffusion');
+const { generate } = require('amv-diffusion');
 
 const result = await generate({
   prompt: 'hyperrealistic portrait of a cyborg samurai, neon lighting, 8k',
@@ -71,7 +71,7 @@ const result = await generate({
 
 ```bash
 # Terminal CLI
-termux-diffusion generate "hyperrealistic portrait of a cyborg samurai" -m realistic --sampler dpm++2m --schedule karras -s 12
+amv-diffusion generate "hyperrealistic portrait of a cyborg samurai" -m realistic --sampler dpm++2m --schedule karras -s 12
 ```
 
 ---
@@ -89,7 +89,7 @@ generate("futuristic megacity landscape", width=768, height=768, vae_tiling=True
 
 ```bash
 # CLI
-termux-diffusion generate "futuristic megacity landscape" -W 768 -H 768 --vae-tiling
+amv-diffusion generate "futuristic megacity landscape" -W 768 -H 768 --vae-tiling
 ```
 
 ---
@@ -116,7 +116,7 @@ generate(
 
 ```bash
 # CLI
-termux-diffusion generate "convert sketch into oil painting" -i /sdcard/Pictures/my_sketch.png --strength 0.70
+amv-diffusion generate "convert sketch into oil painting" -i /sdcard/Pictures/my_sketch.png --strength 0.70
 ```
 
 ---
@@ -139,7 +139,7 @@ generate(
 
 ```bash
 # CLI
-termux-diffusion generate "cyberpunk detective <lora:cyber_armor:0.8>" --lora-dir ~/loras
+amv-diffusion generate "cyberpunk detective <lora:cyber_armor:0.8>" --lora-dir ~/loras
 ```
 
 ---
@@ -163,7 +163,7 @@ generate(
 
 ```bash
 # CLI
-termux-diffusion generate "1girl, anime masterpiece" -m anime --clip-skip 2
+amv-diffusion generate "1girl, anime masterpiece" -m anime --clip-skip 2
 ```
 
 ---
@@ -184,7 +184,7 @@ generate(
 
 ```bash
 # CLI
-termux-diffusion generate "warrior posing" --control-net ~/models/cnet.gguf --control-image ~/pose.png --control-strength 0.9
+amv-diffusion generate "warrior posing" --control-net ~/models/cnet.gguf --control-image ~/pose.png --control-strength 0.9
 ```
 
 ---
@@ -202,7 +202,7 @@ generate("speedy sports car", taesd="~/models/taesd.gguf")
 
 ## 🛡️ Error Handling, Boundary Clamping & Safety Rules
 
-`termux-diffusion` guarantees zero silent failures while actively preventing invalid configurations from crashing the underlying Bionic C++ engine:
+`amv-diffusion` guarantees zero silent failures while actively preventing invalid configurations from crashing the underlying Bionic C++ engine:
 
 | Error / Edge Case | Behavior & Safety Action |
 | :--- | :--- |

@@ -9,14 +9,14 @@ import pytest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-from termux_diffusion.core import generate
-from termux_diffusion.installer import install_auxiliary_assets
-from termux_diffusion.cli import main
+from amv_diffusion.core import generate
+from amv_diffusion.installer import install_auxiliary_assets
+from amv_diffusion.cli import main
 
 
 def test_auxiliary_assets_deployment(tmp_path):
     """Verify bundled prompt cache files are correctly assetized and deployed."""
-    with patch("termux_diffusion.installer.get_default_cache_dir", return_value=tmp_path):
+    with patch("amv_diffusion.installer.get_default_cache_dir", return_value=tmp_path):
         install_auxiliary_assets()
         target_dir = tmp_path / "prompt_cache"
         assert target_dir.is_dir()
@@ -40,12 +40,12 @@ def test_prompt_cache_bypass_flag(tmp_path):
         return 0
     mock_proc.wait = fake_wait
 
-    with patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
-         patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
+    with patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
+         patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
          patch("subprocess.Popen", return_value=mock_proc), \
-         patch("termux_diffusion.platform.get_default_cache_dir", return_value=tmp_path):
+         patch("amv_diffusion.platform.get_default_cache_dir", return_value=tmp_path):
 
         # 1. Run with no_cache=True
         res = generate(
@@ -74,7 +74,7 @@ def test_cli_no_cache_and_non_cache_arguments():
     mock_res = MagicMock()
     mock_res.path.exists.return_value = True
 
-    with patch("termux_diffusion.cli.generate", return_value=mock_res) as mock_gen:
+    with patch("amv_diffusion.cli.generate", return_value=mock_res) as mock_gen:
         # Test --no-cache
         main(["generate", "test prompt", "--no-cache"])
         assert mock_gen.call_args.kwargs.get("no_cache") is True
@@ -93,7 +93,7 @@ def test_z_image_turbo_preset_auto_binding():
     mock_res = MagicMock()
     mock_res.path.exists.return_value = True
 
-    with patch("termux_diffusion.cli.generate", return_value=mock_res) as mock_gen:
+    with patch("amv_diffusion.cli.generate", return_value=mock_res) as mock_gen:
         main(["generate", "A cyber tiger", "--preset", "z-image-turbo"])
         kwargs = mock_gen.call_args.kwargs
         assert kwargs.get("steps") == 4
@@ -110,7 +110,7 @@ def test_z_image_turbo_with_fast_vae():
     mock_res = MagicMock()
     mock_res.path.exists.return_value = True
 
-    with patch("termux_diffusion.cli.generate", return_value=mock_res) as mock_gen:
+    with patch("amv_diffusion.cli.generate", return_value=mock_res) as mock_gen:
         main(["generate", "A cyber tiger", "--preset", "z-image-turbo", "--fast-vae"])
         kwargs = mock_gen.call_args.kwargs
         assert kwargs.get("taesd") == "auto"

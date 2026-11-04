@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
 import time
-import termux_diffusion as td
+import amv_diffusion as td
 
 print("[TEST] Loading anime model with GPU...")
 engine = td.load(model="anime", device="gpu")

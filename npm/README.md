@@ -1,8 +1,8 @@
-# Termux-Diffusion (Node.js & TypeScript)
+# AMV-Diffusion (Node.js & TypeScript)
 
-[![npm](https://img.shields.io/npm/v/termux-diffusion.svg?style=flat-square&color=b91c1c)](https://www.npmjs.com/package/termux-diffusion)
-[![npm downloads](https://img.shields.io/npm/dm/termux-diffusion.svg?style=flat-square&color=b91c1c)](https://www.npmjs.com/package/termux-diffusion)
-[![License](https://img.shields.io/badge/License-Apache_2.0-004499.svg?style=flat-square)](https://github.com/uno-km/termux-diffusion)
+[![npm](https://img.shields.io/npm/v/amv-diffusion.svg?style=flat-square&color=b91c1c)](https://www.npmjs.com/package/amv-diffusion)
+[![npm downloads](https://img.shields.io/npm/dm/amv-diffusion.svg?style=flat-square&color=b91c1c)](https://www.npmjs.com/package/amv-diffusion)
+[![License](https://img.shields.io/badge/License-Apache_2.0-004499.svg?style=flat-square)](https://github.com/uno-km/amv-diffusion)
 
 > **Official Z-Image Turbo (6.0B DiT) & Pure Native On-Device Diffusion Acceleration for Android Termux & Samsung Galaxy.**  
 > *Zero PRoot. Zero Virtualization. 100% Native ARM64 Bionic libc, Khronos Vulkan 1.1+ GPU Shaders & NEON SIMD Vector Engine.*
@@ -20,7 +20,7 @@
 
 ## 🚀 Major Breakthrough: 6.0B DiT (Z-Image Turbo) Sovereign Mobile Execution
 
-`termux-diffusion v1.8.0` introduces official production support for **Z-Image Turbo**, empowering mobile devices to execute modern **6.0 Billion Parameter Diffusion Transformers (DiT)** natively on-device.
+`amv-diffusion v1.8.0` introduces official production support for **Z-Image Turbo**, empowering mobile devices to execute modern **6.0 Billion Parameter Diffusion Transformers (DiT)** natively on-device.
 
 ### 🌟 Tri-Engine Asymmetric Architecture
 * **Text Encoder (CPU 4-Core)**: 4.0B LLM (`Qwen3-4B-Instruct-2507-Q2_K.gguf`) performs dense context embedding on CPU Big/Prime cores (`clipOnCpu: true`).
@@ -32,7 +32,7 @@
 
 ## 📸 Sovereign Physical Verification: Galaxy S21 DiT 8-Step Output
 
-* **Verification Image**: [Galaxy S21 Z-Image Turbo 8-Step PNG Artifact](https://raw.githubusercontent.com/uno-km/termux-diffusion/main/docs/research/s21_z_image_turbo_8step.png)
+* **Verification Image**: [Galaxy S21 Z-Image Turbo 8-Step PNG Artifact](https://raw.githubusercontent.com/uno-km/amv-diffusion/main/docs/research/s21_z_image_turbo_8step.png)
 * **Verification Prompt (Ground Truth)**:
   ```text
   "A cinematic photo of a neon cybernetic tiger walking in Seoul street at night"
@@ -52,7 +52,7 @@
 * **Runtime Stability**: 100% completion achieved with zero Out-of-Memory (LMK) aborts and zero thermal throttling termination.
 
 ### 🔬 Academic Research & Lab Report Reference
-* **Full Technical Research Report**: [Galaxy S21 Z-Image Turbo Vulkan Research Report](https://github.com/uno-km/termux-diffusion/blob/main/docs/research/s21_z_image_turbo_vulkan_research_report.md)
+* **Full Technical Research Report**: [Galaxy S21 Z-Image Turbo Vulkan Research Report](https://github.com/uno-km/amv-diffusion/blob/main/docs/research/s21_z_image_turbo_vulkan_research_report.md)
 * **Academic Research Paper**: [AMEVA Labs | Sovereign On-Device AI Research, Newsletter & Discussion](https://uno-km.vercel.app/labs/index.html?menu=research-papers&post=33)
 
 ---
@@ -62,14 +62,14 @@
 ### 1. Installation & Provisioning
 ```bash
 pkg update && pkg install -y nodejs clang termux-api
-npm install -g termux-diffusion
-npx termux-diffusion install
+npm install -g amv-diffusion
+npx amv-diffusion install
 ```
 
 ### 2. TypeScript / Node.js API Practical Code Example
 
 ```typescript
-import { generate, TermuxDiffusion } from "termux-diffusion";
+import { generate, TermuxDiffusion } from "amv-diffusion";
 
 async function runSynthesis(): Promise<void> {
   // 1. Official Z-Image Turbo 6.0B DiT Synthesis via Node.js API
@@ -134,7 +134,7 @@ runSynthesis().catch(console.error);
 ## 🌐 Official Documentation & Ecosystem Links
 - [Official Architecture & API Reference](https://uno-km.vercel.app/lib/diffusion/)
 - [Advanced Parameters Handbook](https://uno-km.vercel.app/lib/diffusion/advanced-parameters.html)
-- [GitHub Repository](https://github.com/uno-km/termux-diffusion)
+- [GitHub Repository](https://github.com/uno-km/amv-diffusion)
 - [AMEVA Open-Source Foundation Portal](https://uno-km.vercel.app/foundation/index.html)
 
 ---

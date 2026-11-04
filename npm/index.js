@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0 OR Commercial-License
  */
 /**
- * @fileoverview Production Node.js client and workflow runner for termux-diffusion.
+ * @fileoverview Production Node.js client and workflow runner for amv-diffusion.
  * Supports both Method 1 (Direct CLI/Option generation) and Method 2 (ComfyUI DAG Workflow Runner).
  * Dual-format aware: seamlessly runs ComfyUI UI Graph Format (.json) & API Prompt Format (.json).
  *
@@ -16,12 +16,12 @@ const path = require('path');
 const fs = require('fs');
 
 /**
- * Executes termux-diffusion CLI with real-time NDJSON event streaming.
+ * Executes amv-diffusion CLI with real-time NDJSON event streaming.
  * @private
  */
 function _execCli(args, onProgress) {
   return new Promise((resolve, reject) => {
-    const bin = 'termux-diffusion';
+    const bin = 'amv-diffusion';
     const proc = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let stdoutBuffer = '';
     let stderrBuffer = '';
@@ -177,7 +177,7 @@ function launchAmfyUI(options = {}) {
   const port = options.port || 11553;
   const host = options.host || '0.0.0.0';
   const args = ['web', '-p', String(port), '-H', host];
-  return spawn('termux-diffusion', args, { stdio: 'inherit' });
+  return spawn('amv-diffusion', args, { stdio: 'inherit' });
 }
 
 module.exports = {

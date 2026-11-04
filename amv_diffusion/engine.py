@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
 """
-termux_diffusion.engine
+amv_diffusion.engine
 =======================
 High-performance C++ core engine locator, backend dispatcher, and high-level DiffusionEngine wrapper.
 Strict Zero-Silent-Fallback and Anti-Deception compliant architecture matching AMEVA standards.
@@ -20,11 +20,11 @@ from .platform import (
     get_default_cache_dir,
 )
 
-logger = logging.getLogger("termux_diffusion.engine")
+logger = logging.getLogger("amv_diffusion.engine")
 
 
 def get_engine_bin_dir() -> Path:
-    """Return canonical directory where termux-diffusion binaries reside ($PREFIX/bin SSOT)."""
+    """Return canonical directory where amv-diffusion binaries reside ($PREFIX/bin SSOT)."""
     prefix = os.environ.get("PREFIX") or TERMUX_PREFIX
     if is_android_termux() or os.path.exists(prefix):
         bin_dir = Path(prefix) / "bin"
@@ -217,7 +217,7 @@ class DiffusionEngine:
 
 
 def load(model: str = "realistic", device: str = "auto", **kwargs: Any) -> DiffusionEngine:
-    """Standard Unified Engine Factory for termux-diffusion matching AMEVA multi-modal standards."""
+    """Standard Unified Engine Factory for amv-diffusion matching AMEVA multi-modal standards."""
     return DiffusionEngine(model=model, device=device, **kwargs)
 
 

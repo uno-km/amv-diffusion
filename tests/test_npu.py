@@ -5,7 +5,7 @@
 import pytest
 from unittest.mock import patch
 
-from termux_diffusion.npu import (
+from amv_diffusion.npu import (
     NPUProfile,
     NPUVendor,
     QUALCOMM_QNN_LIBS,
@@ -14,7 +14,7 @@ from termux_diffusion.npu import (
     detect_npu_capabilities,
     get_optimal_heterogeneous_pipeline,
 )
-from termux_diffusion.hardware import (
+from amv_diffusion.hardware import (
     detect_hardware_profile,
     resolve_device_backend,
     format_hardware_report,
@@ -33,8 +33,8 @@ def test_detect_npu_capabilities_returns_valid_profile():
 
 def test_qualcomm_snapdragon_npu_mock():
     """Verify Qualcomm Snapdragon Hexagon NPU detection and TOPS rating when driver is present."""
-    with patch("termux_diffusion.npu._read_android_prop", side_effect=lambda key: "sm8650" if key == "ro.board.platform" else ""), \
-         patch("termux_diffusion.npu._probe_first_existing_lib", side_effect=lambda libs: "/vendor/lib64/libQnnHtp.so" if libs == QUALCOMM_QNN_LIBS else None):
+    with patch("amv_diffusion.npu._read_android_prop", side_effect=lambda key: "sm8650" if key == "ro.board.platform" else ""), \
+         patch("amv_diffusion.npu._probe_first_existing_lib", side_effect=lambda libs: "/vendor/lib64/libQnnHtp.so" if libs == QUALCOMM_QNN_LIBS else None):
         profile = detect_npu_capabilities()
         assert profile.available is True
         assert profile.vendor == NPUVendor.QUALCOMM_HEXAGON
@@ -46,8 +46,8 @@ def test_qualcomm_snapdragon_npu_mock():
 
 def test_npu_detected_soc_without_driver_reports_unavailable():
     """Verify that when SoC matches but .so driver is missing on disk, available is False."""
-    with patch("termux_diffusion.npu._read_android_prop", side_effect=lambda key: "sm8650" if key == "ro.board.platform" else ""), \
-         patch("termux_diffusion.npu._probe_first_existing_lib", return_value=None):
+    with patch("amv_diffusion.npu._read_android_prop", side_effect=lambda key: "sm8650" if key == "ro.board.platform" else ""), \
+         patch("amv_diffusion.npu._probe_first_existing_lib", return_value=None):
         profile = detect_npu_capabilities()
         assert profile.available is False
         assert profile.driver_library is None
@@ -56,8 +56,8 @@ def test_npu_detected_soc_without_driver_reports_unavailable():
 
 def test_samsung_exynos_npu_mock():
     """Verify Samsung Exynos NPU detection."""
-    with patch("termux_diffusion.npu._read_android_prop", side_effect=lambda key: "exynos2400" if key == "ro.hardware.chipname" else ""), \
-         patch("termux_diffusion.npu._probe_first_existing_lib", side_effect=lambda libs: "/vendor/lib64/libenn_public_api.so" if libs == SAMSUNG_EDEN_LIBS else None):
+    with patch("amv_diffusion.npu._read_android_prop", side_effect=lambda key: "exynos2400" if key == "ro.hardware.chipname" else ""), \
+         patch("amv_diffusion.npu._probe_first_existing_lib", side_effect=lambda libs: "/vendor/lib64/libenn_public_api.so" if libs == SAMSUNG_EDEN_LIBS else None):
         profile = detect_npu_capabilities()
         assert profile.available is True
         assert profile.vendor == NPUVendor.SAMSUNG_EDEN
@@ -67,8 +67,8 @@ def test_samsung_exynos_npu_mock():
 
 def test_google_tensor_tpu_mock():
     """Verify Google Tensor Edge TPU detection."""
-    with patch("termux_diffusion.npu._read_android_prop", side_effect=lambda key: "zuma" if key == "ro.hardware" else ""), \
-         patch("termux_diffusion.npu._probe_first_existing_lib", side_effect=lambda libs: "/vendor/lib64/libedgetpu.so" if libs == GOOGLE_EDGETPU_LIBS else None):
+    with patch("amv_diffusion.npu._read_android_prop", side_effect=lambda key: "zuma" if key == "ro.hardware" else ""), \
+         patch("amv_diffusion.npu._probe_first_existing_lib", side_effect=lambda libs: "/vendor/lib64/libedgetpu.so" if libs == GOOGLE_EDGETPU_LIBS else None):
         profile = detect_npu_capabilities()
         assert profile.available is True
         assert profile.vendor == NPUVendor.GOOGLE_EDGE_TPU
@@ -85,7 +85,7 @@ def test_heterogeneous_pipeline_allocation():
     assert "summary" in pipeline
 
 
-from termux_diffusion.exceptions import PlatformNotSupportedError
+from amv_diffusion.exceptions import PlatformNotSupportedError
 
 
 def test_resolve_device_backend_npu_explicit_error():

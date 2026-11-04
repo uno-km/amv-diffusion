@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-logger = logging.getLogger("termux_diffusion.safety")
+logger = logging.getLogger("amv_diffusion.safety")
 
 
 @dataclass

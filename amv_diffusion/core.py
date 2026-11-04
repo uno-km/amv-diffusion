@@ -100,7 +100,7 @@ from .exceptions import (
 
 
 
-logger = logging.getLogger("termux_diffusion.core")
+logger = logging.getLogger("amv_diffusion.core")
 
 
 
@@ -1134,7 +1134,7 @@ def generate(
 
         raise PlatformNotSupportedError(
 
-            f"[termux-diffusion] [GATING-BLOCKED] {gate_reason}"
+            f"[amv-diffusion] [GATING-BLOCKED] {gate_reason}"
 
         )
 
@@ -1172,7 +1172,7 @@ def generate(
 
                 "Native 'sd-cli' binary not found on this system. "
 
-                "Please run 'termux-diffusion doctor --install' or pass auto_provision=True to generate()."
+                "Please run 'amv-diffusion doctor --install' or pass auto_provision=True to generate()."
 
             )
 
@@ -1310,7 +1310,7 @@ def generate(
                 gpu_duty_cycle = 90
             vae_tiling = True
 
-            logger.info("[termux-diffusion] [VRAM Policy] %s", policy_reason)
+            logger.info("[amv-diffusion] [VRAM Policy] %s", policy_reason)
 
 
 
@@ -1408,21 +1408,21 @@ def generate(
 
     if no_cache:
 
-        logger.info("[termux-diffusion] Prompt cache explicitly bypassed (--no-cache/--non-cache).")
+        logger.info("[amv-diffusion] Prompt cache explicitly bypassed (--no-cache/--non-cache).")
 
-        print("[termux-diffusion] [Prompt Cache] Bypassed (--no-cache). Running live text encoder on device.")
+        print("[amv-diffusion] [Prompt Cache] Bypassed (--no-cache). Running live text encoder on device.")
 
     elif is_cached:
 
-        logger.info("[termux-diffusion] Prompt cache hit: %s", prompt_hash)
+        logger.info("[amv-diffusion] Prompt cache hit: %s", prompt_hash)
 
-        print(f"[termux-diffusion] [Prompt Cache] Hit (hash: {prompt_hash})! Reusing verified pre-cached prompt embedding.")
+        print(f"[amv-diffusion] [Prompt Cache] Hit (hash: {prompt_hash})! Reusing verified pre-cached prompt embedding.")
 
     else:
 
-        logger.info("[termux-diffusion] Prompt cache miss (%s). Running live text encoder.", prompt_hash)
+        logger.info("[amv-diffusion] Prompt cache miss (%s). Running live text encoder.", prompt_hash)
 
-        print(f"[termux-diffusion] [Prompt Cache] Miss (hash: {prompt_hash}). Running live text encoder.")
+        print(f"[amv-diffusion] [Prompt Cache] Miss (hash: {prompt_hash}). Running live text encoder.")
 
 
 
@@ -1500,7 +1500,7 @@ def generate(
 
                 raise FileNotFoundError(
 
-                    f"[termux-diffusion] Auto TAESD requested, but 'taef1.safetensors' was not found in cache.\n"
+                    f"[amv-diffusion] Auto TAESD requested, but 'taef1.safetensors' was not found in cache.\n"
 
                     f"  -> Checked paths: {[str(p) for p in auto_candidates]}\n"
 
@@ -1528,7 +1528,7 @@ def generate(
 
                     raise FileNotFoundError(
 
-                        f"[termux-diffusion] TAESD fast VAE model file not found: '{taesd}'\n"
+                        f"[amv-diffusion] TAESD fast VAE model file not found: '{taesd}'\n"
 
                         f"  -> Remedy: Check TAESD file path or omit --taesd to use standard built-in VAE."
 
@@ -1540,7 +1540,7 @@ def generate(
 
         cmd.extend(["--taesd", str(effective_taesd_path)])
 
-        logger.info("[termux-diffusion] Fast VAE enabled: Using TAESD '%s' (skipping heavy VAE)", effective_taesd_path.name)
+        logger.info("[amv-diffusion] Fast VAE enabled: Using TAESD '%s' (skipping heavy VAE)", effective_taesd_path.name)
 
     elif vae is not None and str(vae).strip():
 
@@ -1762,7 +1762,7 @@ def generate(
 
             raise FileNotFoundError(
 
-                f"[termux-diffusion] Img2Img source image file does not exist.\n"
+                f"[amv-diffusion] Img2Img source image file does not exist.\n"
 
                 f"  -> Input parameter: '{init_img}'\n"
 
@@ -1816,7 +1816,7 @@ def generate(
 
             raise FileNotFoundError(
 
-                f"[termux-diffusion] LoRA weights directory not found.\n"
+                f"[amv-diffusion] LoRA weights directory not found.\n"
 
                 f"  -> Input parameter: '{lora_dir}'\n"
 
@@ -1876,7 +1876,7 @@ def generate(
 
             raise FileNotFoundError(
 
-                f"[termux-diffusion] ControlNet model file not found.\n"
+                f"[amv-diffusion] ControlNet model file not found.\n"
 
                 f"  -> Input parameter: '{control_net}'\n"
 
@@ -1898,7 +1898,7 @@ def generate(
 
                 raise FileNotFoundError(
 
-                    f"[termux-diffusion] ControlNet guide/hint image not found.\n"
+                    f"[amv-diffusion] ControlNet guide/hint image not found.\n"
 
                     f"  -> Input parameter: '{control_image}'\n"
 
@@ -1956,7 +1956,7 @@ def generate(
 
         cmd = ClusterOptionForwarder.merge_pass_through_args(cmd, all_forwarded)
 
-        logger.info("[termux-diffusion] Merged %d pass-through / forwarded CLI options into engine argv.", len(all_forwarded))
+        logger.info("[amv-diffusion] Merged %d pass-through / forwarded CLI options into engine argv.", len(all_forwarded))
 
 
 
@@ -2046,7 +2046,7 @@ def generate(
 
             logger.info(
 
-                "[termux-diffusion] DiffusionAdapter bound: backend=%s, status=%s, LD_PRELOAD=%s",
+                "[amv-diffusion] DiffusionAdapter bound: backend=%s, status=%s, LD_PRELOAD=%s",
 
                 cfg.get("backend", "vulkan"),
 
@@ -2064,7 +2064,7 @@ def generate(
 
                 raise PlatformNotSupportedError(
 
-                    f"[termux-diffusion] [FAIL-FAST] Vulkan execution requested (device='{device_mode}'), "
+                    f"[amv-diffusion] [FAIL-FAST] Vulkan execution requested (device='{device_mode}'), "
 
                     f"but hardware validation failed: {e}"
 
@@ -2122,9 +2122,9 @@ def generate(
 
     logger.info("Executing diffusion inference: %s", " ".join(cmd[:6]) + " ...")
 
-    print(f"[termux-diffusion] Command: {' '.join(cmd)}")
+    print(f"[amv-diffusion] Command: {' '.join(cmd)}")
 
-    print(f"[termux-diffusion] Processing inference with model='{model}' (steps={steps}, threads={threads}, device={device_mode})...")
+    print(f"[amv-diffusion] Processing inference with model='{model}' (steps={steps}, threads={threads}, device={device_mode})...")
 
 
 
@@ -2234,19 +2234,19 @@ def generate(
 
                         meta_formatted = f" | {meta}" if meta else ""
 
-                        sys.stderr.write(f"\r\033[36m[termux-diffusion]\033[0m [{bar}] {info.step}/{info.total_steps} ({info.percent:.1f}%){meta_formatted}\033[K")
+                        sys.stderr.write(f"\r\033[36m[amv-diffusion]\033[0m [{bar}] {info.step}/{info.total_steps} ({info.percent:.1f}%){meta_formatted}\033[K")
 
                         sys.stderr.flush()
 
                     elif info.phase in ("loading_model", "encoding_prompt", "decoding_vae"):
 
-                        sys.stderr.write(f"\r\033[36m[termux-diffusion]\033[0m [{info.phase}] Processing...\033[K")
+                        sys.stderr.write(f"\r\033[36m[amv-diffusion]\033[0m [{info.phase}] Processing...\033[K")
 
                         sys.stderr.flush()
 
                     elif info.phase == "complete":
 
-                        sys.stderr.write(f"\r\033[32m[termux-diffusion]\033[0m Complete! Image saved in {info.elapsed_seconds:.1f}s\033[K\n")
+                        sys.stderr.write(f"\r\033[32m[amv-diffusion]\033[0m Complete! Image saved in {info.elapsed_seconds:.1f}s\033[K\n")
 
                         sys.stderr.flush()
 
@@ -2476,7 +2476,7 @@ def generate(
 
                     except OSError as _close_err:
 
-                        logger.debug("[termux-diffusion] stdout.close() OSError: %s", _close_err)
+                        logger.debug("[amv-diffusion] stdout.close() OSError: %s", _close_err)
 
 
 
@@ -2498,9 +2498,9 @@ def generate(
 
                 if device_mode == "auto" and effective_device != "cpu":
 
-                    logger.warning("[termux-diffusion] Auto-mode Vulkan execution failed (RC=%s): %s. Falling back to CPU...", process.returncode, err_detail)
+                    logger.warning("[amv-diffusion] Auto-mode Vulkan execution failed (RC=%s): %s. Falling back to CPU...", process.returncode, err_detail)
 
-                    print(f"[termux-diffusion] [Auto Fallback] Vulkan acceleration failed (RC={process.returncode}); automatically falling back to CPU...")
+                    print(f"[amv-diffusion] [Auto Fallback] Vulkan acceleration failed (RC={process.returncode}); automatically falling back to CPU...")
 
                     return generate(
 
@@ -2606,7 +2606,7 @@ def generate(
 
             _safe_kill_process(process)
 
-            print("\n[termux-diffusion] Inference interrupted by user. Child processes terminated safely.")
+            print("\n[amv-diffusion] Inference interrupted by user. Child processes terminated safely.")
 
             raise
 
@@ -2628,7 +2628,7 @@ def generate(
 
     logger.info("Generation completed in %.2fs -> %s", elapsed, out_path)
 
-    print(f"[termux-diffusion] Artifact generated in {elapsed:.2f}s -> {out_path}")
+    print(f"[amv-diffusion] Artifact generated in {elapsed:.2f}s -> {out_path}")
 
 
 
@@ -2646,9 +2646,9 @@ def generate(
 
             from .detailer import refine_face_regions
 
-            logger.info("[termux-diffusion] Running Mobile FaceDetailer stage...")
+            logger.info("[amv-diffusion] Running Mobile FaceDetailer stage...")
 
-            print("[termux-diffusion] Running Mobile FaceDetailer stage...")
+            print("[amv-diffusion] Running Mobile FaceDetailer stage...")
 
             refine_face_regions(
 
@@ -2696,7 +2696,7 @@ def generate(
 
         except Exception as fd_err:
 
-            logger.warning("[termux-diffusion] FaceDetailer pass encountered an issue: %s. Keeping base image.", fd_err)
+            logger.warning("[amv-diffusion] FaceDetailer pass encountered an issue: %s. Keeping base image.", fd_err)
 
 
 
@@ -2710,7 +2710,7 @@ def generate(
 
             gallery_path = export_to_android_gallery(out_path)
 
-            print(f"[termux-diffusion] Synchronized to Android MediaStore: {gallery_path}")
+            print(f"[amv-diffusion] Synchronized to Android MediaStore: {gallery_path}")
 
         except Exception as e:
 
@@ -2740,11 +2740,11 @@ def generate(
 
                 }, f, indent=2)
 
-            logger.info("[termux-diffusion] Assetized prompt cache: %s", prompt_cache_meta)
+            logger.info("[amv-diffusion] Assetized prompt cache: %s", prompt_cache_meta)
 
         except OSError as _pe:
 
-            logger.warning("[termux-diffusion] Prompt cache metadata assetization write failed: %s", _pe)
+            logger.warning("[amv-diffusion] Prompt cache metadata assetization write failed: %s", _pe)
 
 
 

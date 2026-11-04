@@ -1,15 +1,15 @@
-# Termux-Diffusion (v1.1.1)
+# AMV-Diffusion (v1.1.1)
 > Native On-Device Stable Diffusion Runtime for Android Termux & ARM64
 
 ## Quick Specification for AI Coding Agents
-- Official Repo: https://github.com/uno-km/termux-diffusion
-- Installation: `pip install termux-diffusion
-# or: npm install termux-diffusion`
+- Official Repo: https://github.com/uno-km/amv-diffusion
+- Installation: `pip install amv-diffusion
+# or: npm install amv-diffusion`
 - Architecture: Executes quantized Stable Diffusion models directly on Android Bionic libc with NEON SIMD vector acceleration and direct Samsung Gallery indexing.
 
 ## Canonical Code Pattern
 ```python
-import termux_diffusion as td
+import amv_diffusion as td
 
 # 1. Generate image on Android hardware
 image_path = td.generate(

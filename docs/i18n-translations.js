@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0 OR Commercial-License
  */
 /**
- * Termux-Diffusion - Official Documentation Translation Dictionary (AMEVA Ecosystem Design)
+ * AMV-Diffusion - Official Documentation Translation Dictionary (AMEVA Ecosystem Design)
  * Languages: English (en), Korean (ko), Japanese (ja), Chinese (zh), Spanish (es), Hindi (hi)
  */
 
@@ -13,7 +13,7 @@
   const translations = {
     "en": {
       "common": {
-        "brand": "Termux-Diffusion",
+        "brand": "AMV-Diffusion",
         "releaseTag": "v1.1.1 (Dual Engine)",
         "pypiBtn": "PyPI Package",
         "npmBtn": "npm Package",
@@ -31,17 +31,17 @@
           "versions": "Version Archive",
           "advanced": "AI Agent Specifications"
         },
-        "footerText": "© 2026 Termux-Diffusion Project (uno-km). Released under the MIT License."
+        "footerText": "© 2026 AMV-Diffusion Project (uno-km). Released under the MIT License."
       },
       "home": {
-        "title": "Termux-Diffusion",
+        "title": "AMV-Diffusion",
         "subtitle": "Production On-Device AI Image Generation for Android Termux & Samsung Galaxy (ARM64 Bionic)",
         "quickInstallTitle": "User Scenario Playbook (Quick Start)",
         "quickInstallDesc": "Select your scenario and run the 1-line installation in Termux:",
         "whyTitle": "The Mobile Engineering Challenge",
         "whyText": "Standard desktop Stable Diffusion requires CUDA and 8GB+ VRAM. On Android mobile devices, PRoot Linux introduces 40% memory overhead and triggers Android LMK (Low Memory Killer) aborts.",
         "solTitle": "The Architectural Breakthrough",
-        "solText": "Termux-Diffusion runs directly on Android Bionic libc with ARM64 NEON SIMD vectorization, GGUF tensor quantization, automatic CPU WakeLock management, and Samsung Gallery MediaScanner sync.",
+        "solText": "AMV-Diffusion runs directly on Android Bionic libc with ARM64 NEON SIMD vectorization, GGUF tensor quantization, automatic CPU WakeLock management, and Samsung Gallery MediaScanner sync.",
         "capTitle": "Key Capabilities & Mobile Hardening",
         "codeExampleTitle": "Canonical Usage Example (Python & Node.js)"
       },
@@ -78,7 +78,7 @@
     },
     "ko": {
       "common": {
-        "brand": "Termux-Diffusion",
+        "brand": "AMV-Diffusion",
         "releaseTag": "v1.1.1 (듀얼 엔진)",
         "pypiBtn": "PyPI 패키지",
         "npmBtn": "npm 패키지",
@@ -96,10 +96,10 @@
           "versions": "버전 아카이브",
           "advanced": "AI 에이전트 사양서"
         },
-        "footerText": "© 2026 Termux-Diffusion 프로젝트 (김은호 / uno-km). MIT 라이선스에 따라 배포됩니다."
+        "footerText": "© 2026 AMV-Diffusion 프로젝트 (김은호 / uno-km). MIT 라이선스에 따라 배포됩니다."
       },
       "home": {
-        "title": "Termux-Diffusion",
+        "title": "AMV-Diffusion",
         "subtitle": "안드로이드 Termux & 삼성 갤럭시 환경을 위한 온디바이스 Bionic ARM64 Stable Diffusion 이미지 생성 프레임워크",
         "quickInstallTitle": "사용자 상황별 실전 플레이북 (초고속 시작)",
         "quickInstallDesc": "본인의 상황에 맞춰 터미널에 1줄만 복사하여 붙여넣으세요:",
@@ -143,7 +143,7 @@
     },
     "ja": {
       "common": {
-        "brand": "Termux-Diffusion",
+        "brand": "AMV-Diffusion",
         "releaseTag": "v1.1.1 (デュアルエンジン)",
         "pypiBtn": "PyPI パッケージ",
         "npmBtn": "npm パッケージ",
@@ -161,7 +161,7 @@
           "versions": "バージョン履歴",
           "advanced": "AIエージェント仕様書"
         },
-        "footerText": "© 2026 Termux-Diffusion Project (uno-km). MIT License."
+        "footerText": "© 2026 AMV-Diffusion Project (uno-km). MIT License."
       },
       "gallery": {
         "title": "ビジュアルギャラリー & 実写ショーケース",
@@ -170,7 +170,7 @@
     },
     "zh": {
       "common": {
-        "brand": "Termux-Diffusion",
+        "brand": "AMV-Diffusion",
         "releaseTag": "v1.1.1 (双引擎)",
         "pypiBtn": "PyPI 软件包",
         "npmBtn": "npm 软件包",
@@ -188,7 +188,7 @@
           "versions": "版本归档",
           "advanced": "AI智能体规范"
         },
-        "footerText": "© 2026 Termux-Diffusion Project (uno-km). MIT License."
+        "footerText": "© 2026 AMV-Diffusion Project (uno-km). MIT License."
       },
       "gallery": {
         "title": "视觉画廊与渲染展示",

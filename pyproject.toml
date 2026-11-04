@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "amv-diffusion"
-version = "2.1.0"
+version = "3.0.0"
 description = "AmfyUI (ComfyUI Mobile DAG Studio) & Z-Image Turbo (6.0B DiT) On-Device Diffusion Runtime for Android Termux"
 readme = "README.pypi.md"
 requires-python = ">=3.8"
@@ -54,16 +54,16 @@ Documentation = "https://uno-km.github.io/amv-diffusion/"
 "Source" = "https://github.com/uno-km/amv-diffusion"
 
 [project.scripts]
-amv-diffusion = "termux_diffusion.cli:main"
-amv-diffusion-install = "termux_diffusion.cli:run_install_cli"
-amv-diffusion-doctor = "termux_diffusion.cli:run_doctor_cli"
+amv-diffusion = "amv_diffusion.cli:main"
+amv-diffusion-install = "amv_diffusion.cli:run_install_cli"
+amv-diffusion-doctor = "amv_diffusion.cli:run_doctor_cli"
 
 [project.entry-points."ameva.components"]
-amv-diffusion = "termux_diffusion.adapter:create_adapter"
+amv-diffusion = "amv_diffusion.adapter:create_adapter"
 
 
 [tool.setuptools.package-data]
-termux_diffusion = [
+amv_diffusion = [
     "data/*.json",
     "data/*.pub"
 ]

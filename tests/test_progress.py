@@ -7,12 +7,12 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-from termux_diffusion import (
+from amv_diffusion import (
     ProgressInfo,
     generate,
     generate_stream,
 )
-from termux_diffusion.core import PROGRESS_RE
+from amv_diffusion.core import PROGRESS_RE
 
 
 def test_progress_info_to_dict():
@@ -95,9 +95,9 @@ def test_generate_progress_callback(tmp_path):
     def on_progress(info: ProgressInfo):
         events.append(info)
 
-    with patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
-         patch("termux_diffusion.core.resolve_model_path", return_value=mock_model), \
+    with patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
+         patch("amv_diffusion.core.resolve_model_path", return_value=mock_model), \
          patch("subprocess.Popen", return_value=mock_proc):
 
         res = generate(
@@ -144,9 +144,9 @@ def test_generate_progress_file(tmp_path):
         return 0
     mock_proc.wait = fake_wait
 
-    with patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
-         patch("termux_diffusion.core.resolve_model_path", return_value=mock_model), \
+    with patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
+         patch("amv_diffusion.core.resolve_model_path", return_value=mock_model), \
          patch("subprocess.Popen", return_value=mock_proc):
 
         generate(
@@ -186,9 +186,9 @@ def test_generate_stream(tmp_path):
         return 0
     mock_proc.wait = fake_wait
 
-    with patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
-         patch("termux_diffusion.core.resolve_model_path", return_value=mock_model), \
+    with patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
+         patch("amv_diffusion.core.resolve_model_path", return_value=mock_model), \
          patch("subprocess.Popen", return_value=mock_proc):
 
         stream_events = list(generate_stream(

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
-"""Command-line interface entry points for termux-diffusion."""
+"""Command-line interface entry points for amv-diffusion."""
 
 import argparse
 import sys
@@ -28,7 +28,7 @@ from .installer import provision_engine
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    """Main CLI router for termux-diffusion.
+    """Main CLI router for amv-diffusion.
 
     A GPU request without a usable ameva-runtime ends here with the shared explanation on
     stderr and exit status 69, whichever sub-command raised it.
@@ -42,12 +42,12 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 def _main_impl(argv: Optional[List[str]] = None) -> int:
-    """Main CLI router for termux-diffusion."""
+    """Main CLI router for amv-diffusion."""
     if argv is None:
         argv = sys.argv[1:]
 
     parser = argparse.ArgumentParser(
-        prog="termux-diffusion",
+        prog="amv-diffusion",
         description="Production On-Device AI Image Generation for Android Termux & Samsung Galaxy."
     )
     subparsers = parser.add_subparsers(dest="command", help="Available subcommands")
@@ -169,7 +169,7 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
         build_protocol_subcommands(subparsers)
     except ImportError as _proto_err:
         import logging
-        logging.getLogger("termux_diffusion.cli").debug(
+        logging.getLogger("amv_diffusion.cli").debug(
             "Optional AMEVA component CLI protocol subcommands omitted: %s", _proto_err
         )
     # ────────────────────────────────────────────────────────────────────────
@@ -342,7 +342,7 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
         print("\n--- [Models] Locally Cached Models ---")
         cached = list_cached_models()
         if not cached:
-            print("  (No models cached yet. Run 'termux-diffusion download <model>' or generate)")
+            print("  (No models cached yet. Run 'amv-diffusion download <model>' or generate)")
         for m in cached:
             print(f"  - {m['name']:25} [{m['size_mb']} MB] -> {m['path']}")
         print()
@@ -415,7 +415,7 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
     elif args.command in ("component", "model", "instance"):
         try:
             from ameva_component.cli_support import dispatch_protocol
-            from termux_diffusion.control import DiffusionControl
+            from amv_diffusion.control import DiffusionControl
             dispatch_protocol(args, DiffusionControl())
         except ImportError:
             print("[ERROR] ameva-component-sdk not installed.", file=sys.stderr)
@@ -427,12 +427,12 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
 
 
 def run_install_cli(argv: Optional[List[str]] = None):
-    """Entry point for termux-diffusion-install with CLI mutex validation and mode control."""
+    """Entry point for amv-diffusion-install with CLI mutex validation and mode control."""
     if argv is None:
         argv = sys.argv[1:]
 
     parser = argparse.ArgumentParser(
-        prog="termux-diffusion-install",
+        prog="amv-diffusion-install",
         description="Provision native ARM64 engine binaries with Prebuilt-First pipeline, self-test, and fallback."
     )
     parser.add_argument("--prebuilt", action="store_true", help="Install pre-compiled binary (prebuilt-only mode)")
@@ -458,10 +458,10 @@ def run_install_cli(argv: Optional[List[str]] = None):
     else:
         install_mode = "prebuilt-first"
 
-    print(f"[termux-diffusion] Selected Install Mode: {install_mode}")
+    print(f"[amv-diffusion] Selected Install Mode: {install_mode}")
 
     if getattr(args, "print_diagnostics", False) or getattr(args, "diagnostics_only", False):
-        print("\n=== [termux-diffusion] System Diagnostics ===")
+        print("\n=== [amv-diffusion] System Diagnostics ===")
         from .hardware import detect_hardware_profile, format_hardware_report
         hw = detect_hardware_profile()
         print(format_hardware_report(hw))
@@ -484,7 +484,7 @@ def run_install_cli(argv: Optional[List[str]] = None):
 
 
 def run_doctor_cli():
-    """Entry point for termux-diffusion-doctor."""
+    """Entry point for amv-diffusion-doctor."""
     run_doctor()
 
 

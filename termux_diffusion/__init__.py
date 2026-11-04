@@ -1,185 +1,55 @@
-# Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
-# SPDX-License-Identifier: Apache-2.0 OR Commercial-License
-from ._version import __version__
+# SPDX-License-Identifier: Apache-2.0
+"""Deprecated alias of :mod:`amv_diffusion`.
 
-from .core import (
-    GenerationResult,
-    ProgressInfo,
-    async_generate,
-    generate,
-    generate_stream,
-    get_default_negative_prompt,
-    get_quality_guard_negative_prompt,
-    set_default_negative_prompt,
-    resolve_vram_and_streaming_policy,
-)
-from .workflow import (
-    DAGEngine,
-    NODE_REGISTRY,
-    WorkflowError,
-    WorkflowExecutor,
-    WorkflowFormatError,
-    WorkflowParser,
-    execute_workflow,
-)
-from .web import (
-    DiffusionWebServer,
-    run_web_server,
-)
-from .exceptions import (
-    AmevaTermuxError,
-    InferenceTimeoutError,
-    ModelDownloadError,
-    ModelNotFoundError,
-    OOMRiskError,
-    PlatformNotSupportedError,
-    ProvisioningError,
-    TermuxDiffusionError,
+WHAT: ``import termux_diffusion`` (and ``import termux_diffusion.<sub>``) keeps working and returns the
+      very same module objects as ``amv_diffusion``.
+WHY:  the package was renamed from termux-diffusion to amv-diffusion in 3.0.0; user code
+      written against the old import name should not break on upgrade.
+HOW:  a meta-path finder maps every ``termux_diffusion.*`` name to ``amv_diffusion.*`` and this
+      package replaces itself in ``sys.modules`` with ``amv_diffusion``.
+
+This alias will be removed in a future major release. Import ``amv_diffusion`` instead.
+"""
+import importlib
+import importlib.abc
+import importlib.util
+import sys
+import warnings
+
+_OLD = "termux_diffusion"
+_NEW = "amv_diffusion"
+
+warnings.warn(
+    f"'{_OLD}' was renamed to '{_NEW}'; import '{_NEW}' instead. "
+    "The old name will be removed in a future major release.",
+    DeprecationWarning,
+    stacklevel=2,
 )
 
-from .hub import (
-    DEFAULT_PRESETS,
-    clear_cache,
-    download_model,
-    get_cache_dir,
-    get_device_model_catalog,
-    is_model_cached,
-    list_cached_models,
-    list_presets,
-    register_model,
-    resolve_model_path,
-    set_cache_dir,
-)
-from .engine import (
-    DiffusionEngine,
-    DiffusionRuntime,
-    get_binary_path,
-    locate_sd_cli,
-    load,
-)
-from .doctor import run_doctor
-from .installer import provision_engine
-from .platform import (
-    TermuxWakeLock,
-    check_memory_safety,
-    export_to_android_gallery,
-    get_galaxy_gallery_dir,
-    get_memory_info,
-    get_optimal_thread_count,
-    is_android_termux,
-    is_arm64,
-)
-from .hardware import (
-    ComputeBackend,
-    HardwareProfile,
-    TermuxExecutionGuard,
-    detect_hardware_profile,
-    detect_hardware,
-    format_hardware_report,
-    get_kernel_physical_memory_gb,
-    resolve_device_backend,
-    resolve_device,
-)
-from .downloader import list_models
 
-from .npu import (
-    NPUProfile,
-    NPUVendor,
-    detect_npu_capabilities,
-    get_optimal_heterogeneous_pipeline,
-)
-from .purger import purge_idle_processes, PurgeSummary
-from .safety import (
-    evaluate_safe_memory_budget,
-    SafeMemoryAssessment,
-    save_latent_checkpoint,
-    load_latent_checkpoint,
-)
-from .canvas import (
-    magic_eraser,
-    magic_grab,
-    magic_expand,
-    decompose_layers,
-    CanvasProfilingResult,
-)
+class _AliasLoader(importlib.abc.Loader):
+    def create_module(self, spec):
+        return importlib.import_module(_NEW + spec.name[len(_OLD):])
 
-__author__ = "uno-km (AMEVA Foundation)"
-__license__ = "MIT"
-
-__all__ = [
-    "__version__",
-    "generate",
-    "generate_stream",
-    "async_generate",
-    "GenerationResult",
-    "ProgressInfo",
-    "download_model",
-    "resolve_model_path",
-    "register_model",
-    "set_cache_dir",
-    "get_cache_dir",
-    "is_model_cached",
-    "list_cached_models",
-    "get_device_model_catalog",
-    "clear_cache",
-    "list_presets",
-    "DEFAULT_PRESETS",
-    "DiffusionEngine",
-    "DiffusionRuntime",
-    "load",
-    "get_binary_path",
-    "locate_sd_cli",
-    "provision_engine",
-    "run_doctor",
-    "is_android_termux",
-    "is_arm64",
-    "check_memory_safety",
-    "get_memory_info",
-    "get_optimal_thread_count",
-    "get_galaxy_gallery_dir",
-    "export_to_android_gallery",
-    "TermuxWakeLock",
-    "TermuxExecutionGuard",
-    "get_kernel_physical_memory_gb",
-    "resolve_vram_and_streaming_policy",
-    "HardwareProfile",
-    "detect_hardware",
-    "resolve_device",
-    "list_models",
-    "AmevaTermuxError",
-    "TermuxDiffusionError",
-    "PlatformNotSupportedError",
-    "ModelNotFoundError",
-    "ModelDownloadError",
-    "ProvisioningError",
-    "OOMRiskError",
-    "purge_idle_processes",
-    "PurgeSummary",
-    "evaluate_safe_memory_budget",
-    "SafeMemoryAssessment",
-    "save_latent_checkpoint",
-    "load_latent_checkpoint",
-    "magic_eraser",
-    "magic_grab",
-    "magic_expand",
-    "decompose_layers",
-    "CanvasProfilingResult",
-    "execute_workflow",
-    "WorkflowExecutor",
-    "WorkflowParser",
-    "DAGEngine",
-    "NODE_REGISTRY",
-    "WorkflowError",
-    "WorkflowFormatError",
-]
+    def exec_module(self, module):
+        return None
 
 
-_LAZY_DETAILER = ("detect_faces_on_image", "refine_face_regions")
+class _AliasFinder(importlib.abc.MetaPathFinder):
+    _loader = _AliasLoader()
+
+    def find_spec(self, fullname, path=None, target=None):
+        if not fullname.startswith(_OLD + "."):
+            return None
+        if fullname.endswith(".__main__"):
+            # Let runpy load amv_diffusion/__main__.py through the normal path finder.
+            return None
+        return importlib.util.spec_from_loader(fullname, self._loader)
 
 
-def __getattr__(name):
-    """Face refinement needs numpy and Pillow; load it only when it is used (PEP 562)."""
-    if name in _LAZY_DETAILER:
-        from . import detailer
-        return getattr(detailer, name)
-    raise AttributeError("module %r has no attribute %r" % (__name__, name))
+if not any(getattr(f, "_amv_alias_of", None) == _OLD for f in sys.meta_path):
+    _finder = _AliasFinder()
+    _finder._amv_alias_of = _OLD
+    sys.meta_path.insert(0, _finder)
+
+sys.modules[_OLD] = importlib.import_module(_NEW)

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0 OR Commercial-License
  */
 /**
- * TypeScript Type Definitions for termux-diffusion v2.0.0
+ * TypeScript Type Definitions for amv-diffusion v2.0.0
  * AmfyUI Mobile Studio & Pure Native On-Device Stable Diffusion / DiT Runtime for Android Termux
  */
 

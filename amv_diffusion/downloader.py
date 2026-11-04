@@ -14,7 +14,7 @@ from .exceptions import DownloadError, InstallLockError, TermuxDiffusionError
 from .locking import InstallLock
 from .manifest import verify_file_sha256
 
-logger = logging.getLogger("termux_diffusion.downloader")
+logger = logging.getLogger("amv_diffusion.downloader")
 
 
 def atomic_download_file(
@@ -23,7 +23,7 @@ def atomic_download_file(
     expected_sha256: Optional[str] = None,
     expected_size: Optional[int] = None,
     timeout_sec: float = 120.0,
-    user_agent: str = "termux-diffusion-downloader/1.2.0"
+    user_agent: str = "amv-diffusion-downloader/1.2.0"
 ) -> Path:
     """Download url to dest_path atomically using .part -> SHA256 check -> atomic rename -> rollback."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -33,7 +33,7 @@ def atomic_download_file(
     part_path.unlink(missing_ok=True)
     bak_path.unlink(missing_ok=True)
 
-    print(f"[termux-diffusion] Downloading artifact from {url}...")
+    print(f"[amv-diffusion] Downloading artifact from {url}...")
     try:
         req = urllib.request.Request(url, headers={"User-Agent": user_agent})
         with urllib.request.urlopen(req, timeout=timeout_sec) as response:
@@ -70,7 +70,7 @@ def atomic_download_file(
         part_path.rename(dest_path)
         os.chmod(dest_path, 0o755)
         bak_path.unlink(missing_ok=True)
-        print(f"[termux-diffusion] Artifact {dest_path.name} downloaded and verified (SHA-256 match).")
+        print(f"[amv-diffusion] Artifact {dest_path.name} downloaded and verified (SHA-256 match).")
         return dest_path
     except Exception as e:
         # Rollback
@@ -96,7 +96,7 @@ def download_model(
     force: bool = False,
     **kwargs: Any,
 ) -> Path:
-    """Download diffusion model weights using termux_diffusion.hub."""
+    """Download diffusion model weights using amv_diffusion.hub."""
     from .hub import download_model as _hub_download
     return _hub_download(model_name_or_url=model_name_or_url, cache_dir=cache_dir, force=force, **kwargs)
 

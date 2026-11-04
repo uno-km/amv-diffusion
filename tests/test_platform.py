@@ -6,7 +6,7 @@ import os
 import pytest
 from pathlib import Path
 
-from termux_diffusion.platform import (
+from amv_diffusion.platform import (
     TermuxWakeLock,
     check_memory_safety,
     get_galaxy_gallery_dir,

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "release_manifest_urls": [
-    "https://raw.githubusercontent.com/uno-km/termux-diffusion/main/manifest.json"
+    "https://raw.githubusercontent.com/uno-km/amv-diffusion/main/manifest.json"
   ],
   "allowed_hosts": [
     "raw.githubusercontent.com",

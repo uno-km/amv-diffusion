@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, List, Optional, Union
 from .exceptions import ModelDownloadError, ModelNotFoundError
 from .platform import get_default_cache_dir
 
-logger = logging.getLogger("termux_diffusion.hub")
+logger = logging.getLogger("amv_diffusion.hub")
 
 # Built-in Samsung Galaxy & Mobile optimized GGUF presets (Immutable MappingProxy)
 DEFAULT_PRESETS = MappingProxyType({
@@ -275,7 +275,7 @@ def set_cache_dir(path: Union[str, Path]) -> Path:
     resolved.mkdir(parents=True, exist_ok=True)
     with _registry_lock:
         _active_cache_dir = resolved
-    logger.info("termux-diffusion cache directory set to: %s", resolved)
+    logger.info("amv-diffusion cache directory set to: %s", resolved)
     return resolved
 
 
@@ -432,7 +432,7 @@ def download_model(
             repo_id = f"{parts[0]}/{parts[1]}"
             try:
                 api_url = f"https://huggingface.co/api/models/{repo_id}"
-                req = urllib.request.Request(api_url, headers={"User-Agent": "termux-diffusion/1.1.0"})
+                req = urllib.request.Request(api_url, headers={"User-Agent": "amv-diffusion/1.1.0"})
                 with urllib.request.urlopen(req, timeout=10.0) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                     siblings = [s.get("rfilename", "") for s in data.get("siblings", [])]
@@ -457,7 +457,7 @@ def download_model(
 
     temp_path = target_dir / f"{target_filename}.{os.getpid()}.part"
     logger.info("Downloading '%s' from %s -> %s", model_name_or_url, download_url, final_path)
-    print(f"[termux-diffusion] Fetching model '{target_filename}' ({download_url})...")
+    print(f"[amv-diffusion] Fetching model '{target_filename}' ({download_url})...")
 
     # Attempt download with streaming chunk writer and HTTP Range resume support
     try:
@@ -466,12 +466,12 @@ def download_model(
 
         # Integrity Check
         if expected_sha256:
-            print(f"[termux-diffusion] Verifying SHA256 integrity checksum...")
+            print(f"[amv-diffusion] Verifying SHA256 integrity checksum...")
             if not verify_file_sha256(final_path, expected_sha256):
                 final_path.unlink(missing_ok=True)
                 raise ModelDownloadError(f"SHA256 checksum mismatch for downloaded model '{target_filename}'")
 
-        print(f"[termux-diffusion] Successfully cached model at: {final_path}")
+        print(f"[amv-diffusion] Successfully cached model at: {final_path}")
         return final_path
     except Exception as exc:
         temp_path.unlink(missing_ok=True)
@@ -484,7 +484,7 @@ def _stream_download(
     progress_callback: Optional[Callable[[int, int], None]] = None,
 ) -> None:
     """Download binary file via HTTP streaming with HTTP Range resume capability and terminal progress."""
-    headers = {"User-Agent": "termux-diffusion/1.1.0"}
+    headers = {"User-Agent": "amv-diffusion/1.1.0"}
     existing_bytes = 0
 
     if temp_path.exists():
@@ -506,7 +506,7 @@ def _stream_download(
                 logger.debug("HTTP 416 Range Not Satisfiable; resetting temp file.")
                 temp_path.unlink(missing_ok=True)
                 existing_bytes = 0
-                req = urllib.request.Request(url, headers={"User-Agent": "termux-diffusion/1.1.0"})
+                req = urllib.request.Request(url, headers={"User-Agent": "amv-diffusion/1.1.0"})
                 continue
             elif e.code in (429, 503) and attempt < 2:
                 import random

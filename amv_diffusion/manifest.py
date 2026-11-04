@@ -11,7 +11,7 @@ from typing import Dict, List, Optional, Any
 
 from .exceptions import TermuxDiffusionError
 
-logger = logging.getLogger("termux_diffusion.manifest")
+logger = logging.getLogger("amv_diffusion.manifest")
 
 MANIFEST_SCHEMA_VERSION = 1
 

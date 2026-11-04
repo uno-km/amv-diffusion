@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Set, Tuple
 
-logger = logging.getLogger("termux_diffusion.purger")
+logger = logging.getLogger("amv_diffusion.purger")
 
 # 절대 불사 화이트리스트: 사용자 원격 세션 및 OS 필수 프로세스 영구 보호
 IMMORTAL_WHITELIST_COMM: Set[str] = {

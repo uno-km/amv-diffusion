@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0 OR Commercial-License
  */
 /**
- * Unit tests for termux-diffusion Node.js engine
+ * Unit tests for amv-diffusion Node.js engine
  */
 
 const assert = require('assert');
@@ -201,7 +201,7 @@ async function runTests() {
       await generate({ prompt: 'test prompt', model: dummyModelGguf, autoProvision: false });
     } catch (err) {
       caught = true;
-      assert(err.message.includes('sd-cli') || err.message.includes('not found') || err.message.includes('termux-diffusion') || err.message.includes('Engine failed') || err.message.includes('spawn'));
+      assert(err.message.includes('sd-cli') || err.message.includes('not found') || err.message.includes('amv-diffusion') || err.message.includes('Engine failed') || err.message.includes('spawn'));
     }
     assert.strictEqual(caught, true, 'Should not compile without explicit autoProvision: true');
   });

@@ -3,8 +3,8 @@
 import pytest
 import json
 from pathlib import Path
-from termux_diffusion.hub import DEFAULT_PRESETS, list_presets
-from termux_diffusion.cli import main
+from amv_diffusion.hub import DEFAULT_PRESETS, list_presets
+from amv_diffusion.cli import main
 
 def test_fast_preset_mapping():
     assert "fast" in DEFAULT_PRESETS
@@ -44,7 +44,7 @@ def test_realistic_q4k_disabled():
     assert real.get("status") == "disabled_pending_instrumentation"
 
 def test_validated_vulkan_profiles_json():
-    json_path = Path(__file__).parent.parent / "termux_diffusion" / "data" / "validated-vulkan-profiles.json"
+    json_path = Path(__file__).parent.parent / "amv_diffusion" / "data" / "validated-vulkan-profiles.json"
     assert json_path.exists()
     with open(json_path, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -59,7 +59,7 @@ def test_validated_vulkan_profiles_json():
 
 
 def test_a35_mali_profile_and_preset_gating():
-    json_path = Path(__file__).parent.parent / "termux_diffusion" / "data" / "validated-vulkan-profiles.json"
+    json_path = Path(__file__).parent.parent / "amv_diffusion" / "data" / "validated-vulkan-profiles.json"
     assert json_path.exists()
     with open(json_path, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -91,7 +91,7 @@ def test_a35_mali_profile_and_preset_gating():
 
 
 def test_a53_mali_profile_and_preset_gating():
-    json_path = Path(__file__).parent.parent / "termux_diffusion" / "data" / "validated-vulkan-profiles.json"
+    json_path = Path(__file__).parent.parent / "amv_diffusion" / "data" / "validated-vulkan-profiles.json"
     assert json_path.exists()
     with open(json_path, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -114,7 +114,7 @@ def test_a53_mali_profile_and_preset_gating():
 
 
 def test_runtime_profile_gating_manager():
-    from termux_diffusion.hardware import get_profile_gating_manager
+    from amv_diffusion.hardware import get_profile_gating_manager
     mgr = get_profile_gating_manager()
     assert len(mgr.profiles) > 0
 

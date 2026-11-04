@@ -24,7 +24,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-logger = logging.getLogger("termux_diffusion.npu")
+logger = logging.getLogger("amv_diffusion.npu")
 
 
 class NPUVendor(Enum):
@@ -94,7 +94,7 @@ def _read_android_prop(key: str) -> str:
     반환: 값 문자열, 실패/미지원 시 "" (fail-closed).
     """
     import logging as _logging
-    _npu_logger = _logging.getLogger("termux_diffusion.npu")
+    _npu_logger = _logging.getLogger("amv_diffusion.npu")
     try:
         res = subprocess.run(["getprop", key], capture_output=True, text=True, timeout=2.0)
         val = res.stdout.strip()

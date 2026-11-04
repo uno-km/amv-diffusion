@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
 """
-termux_diffusion.adapter
+amv_diffusion.adapter
 =========================
 AMEVA Component Protocol v1 — Orchestrator Adapter (v0.8.1 호환)
 """
@@ -11,7 +11,7 @@ from typing import Any, AsyncIterator
 
 from ameva_component.adapter_base import BaseOrchestratorAdapter
 from ameva_component.exceptions import OperationNotSupported
-from termux_diffusion.control.component import DiffusionControl
+from amv_diffusion.control.component import DiffusionControl
 
 
 class DiffusionOrchestratorAdapter(BaseOrchestratorAdapter):
@@ -21,7 +21,7 @@ class DiffusionOrchestratorAdapter(BaseOrchestratorAdapter):
     infer()는 OPERATION_NOT_SUPPORTED — generate() REST endpoint를 사용하십시오.
     """
 
-    COMPONENT_ID = "termux-diffusion"
+    COMPONENT_ID = "amv-diffusion"
 
     def __init__(self, control: DiffusionControl | None = None) -> None:
         self._control = control or DiffusionControl()

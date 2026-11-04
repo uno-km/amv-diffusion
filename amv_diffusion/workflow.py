@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
-"""ComfyUI Workflow (DAG) Dual-Format Engine for termux-diffusion.
+"""ComfyUI Workflow (DAG) Dual-Format Engine for amv-diffusion.
 
 Parses, topologically sorts, and executes ComfyUI workflows in both:
 1. UI Graph Format (standard exported JSON with 'nodes' and 'links')
@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
 
-logger = logging.getLogger("termux_diffusion.workflow")
+logger = logging.getLogger("amv_diffusion.workflow")
 
 
 class WorkflowError(Exception):

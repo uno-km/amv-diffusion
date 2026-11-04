@@ -2,7 +2,7 @@
 
 **연구 및 발행 주체**: AMEVA Foundation (uno-km Ecosystem)  
 **발행 일자**: 2026-09-28  
-**프로젝트**: termux-diffusion (Dual-Engine On-Device Diffusion Runtime)  
+**프로젝트**: amv-diffusion (Dual-Engine On-Device Diffusion Runtime)  
 **문서 등급**: Core Technical Research Milestone (Asset Frozen)
 
 ---
@@ -29,7 +29,7 @@
 * **운영체제**: Android 14 / One UI 6.1 (Linux Kernel 5.4 aarch64)
 * **런타임 환경**: Termux Bionic Libc Runtime Environment
 * **그래픽스 API**: Khronos Vulkan 1.1 / 1.3 Native Driver (ARM Mali Driver)
-* **소프트웨어 패키지**: `termux-diffusion v1.8.0` (AMEVA Foundation 공식 릴리스)
+* **소프트웨어 패키지**: `amv-diffusion v1.8.0` (AMEVA Foundation 공식 릴리스)
 * **네이티브 엔진**: `sd-cli-vulkan` (ARM64 NEON SIMD + Vulkan 셰이더 파이프라인 통합 빌드)
 
 ---

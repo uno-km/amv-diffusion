@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
-"""Unit tests for distributed RPC and multi-node tensor splitting in termux-diffusion."""
+"""Unit tests for distributed RPC and multi-node tensor splitting in amv-diffusion."""
 
 import os
 import sys
@@ -9,9 +9,9 @@ from pathlib import Path
 from unittest.mock import patch, MagicMock
 import pytest
 
-from termux_diffusion.core import generate, GenerationResult
-from termux_diffusion.engine import DiffusionEngine, get_binary_path
-from termux_diffusion.cli import main
+from amv_diffusion.core import generate, GenerationResult
+from amv_diffusion.engine import DiffusionEngine, get_binary_path
+from amv_diffusion.cli import main
 
 
 def test_cli_rpc_and_tensor_split_args(tmp_path):
@@ -19,7 +19,7 @@ def test_cli_rpc_and_tensor_split_args(tmp_path):
     dummy_out = tmp_path / "test.png"
     dummy_out.write_bytes(b"\x89PNG\r\n\x1a\n")
 
-    with patch("termux_diffusion.cli.generate") as mock_generate:
+    with patch("amv_diffusion.cli.generate") as mock_generate:
         mock_result = MagicMock(spec=GenerationResult)
         mock_result.path = dummy_out
         mock_generate.return_value = mock_result
@@ -63,11 +63,11 @@ def test_core_generate_builds_rpc_cmd(tmp_path):
         dummy_out.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
         return mock_proc
 
-    with patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
-         patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.verify_rpc_cluster_nodes", return_value=None), \
+    with patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
+         patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.verify_rpc_cluster_nodes", return_value=None), \
          patch("subprocess.Popen", side_effect=fake_popen):
 
         res = generate(
@@ -102,7 +102,7 @@ def test_diffusion_engine_rpc_propagation():
     assert engine.rpc == "192.168.0.253:50052"
     assert engine.tensor_split == "50,50"
 
-    with patch("termux_diffusion.core.generate") as mock_gen:
+    with patch("amv_diffusion.core.generate") as mock_gen:
         engine.generate("A majestic mountain")
         assert mock_gen.called
         kwargs = mock_gen.call_args[1]
@@ -121,8 +121,8 @@ def test_engine_binary_path_rpc_lookup(tmp_path):
 
 def test_parse_cluster_rpc_spec():
     """Verify cluster endpoint parsing and strict validation."""
-    from termux_diffusion.cluster import parse_cluster_rpc_spec
-    from termux_diffusion.exceptions import ClusterConfigurationError
+    from amv_diffusion.cluster import parse_cluster_rpc_spec
+    from amv_diffusion.exceptions import ClusterConfigurationError
 
     # Valid string
     nodes = parse_cluster_rpc_spec("192.0.2.11:50052, 192.0.2.12:50052")
@@ -143,8 +143,8 @@ def test_parse_cluster_rpc_spec():
 
 def test_verify_rpc_cluster_nodes_failfast():
     """Verify unreachable cluster node triggers ClusterConnectionError under Zero-Silent-Fallback."""
-    from termux_diffusion.cluster import verify_rpc_cluster_nodes
-    from termux_diffusion.exceptions import ClusterConnectionError
+    from amv_diffusion.cluster import verify_rpc_cluster_nodes
+    from amv_diffusion.exceptions import ClusterConnectionError
 
     # Unreachable local mock port
     with pytest.raises(ClusterConnectionError) as exc_info:
@@ -172,11 +172,11 @@ def test_core_generate_unified_cluster_args(tmp_path):
         dummy_out.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
         return mock_proc
 
-    with patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
-         patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.verify_rpc_cluster_nodes", return_value=None), \
+    with patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
+         patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.verify_rpc_cluster_nodes", return_value=None), \
          patch("subprocess.Popen", side_effect=fake_popen):
 
         res = generate(
@@ -209,7 +209,7 @@ def test_core_generate_unified_cluster_args(tmp_path):
 
 def test_cluster_option_forwarder_lossless():
     """Verify ClusterOptionForwarder normalizes options without silent drop and preserves extra_args."""
-    from termux_diffusion.cluster import ClusterOptionForwarder
+    from amv_diffusion.cluster import ClusterOptionForwarder
 
     options = {
         "flow_shift": 3.0,
@@ -242,7 +242,7 @@ def test_cluster_option_forwarder_lossless():
 
 def test_sequential_cluster_pipeline_execution():
     """Verify SequentialClusterPipeline executes Stage 1 then Stage 2 with fail-fast enforcement."""
-    from termux_diffusion.cluster import SequentialClusterPipeline
+    from amv_diffusion.cluster import SequentialClusterPipeline
 
     pipeline = SequentialClusterPipeline()
     execution_trace = []
@@ -288,10 +288,10 @@ def test_core_generate_pass_through_extra_args(tmp_path):
         dummy_out.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
         return mock_proc
 
-    with patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
-         patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
+    with patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=tmp_path / "sd-cli"), \
+         patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
          patch("subprocess.Popen", side_effect=fake_popen):
 
         res = generate(
@@ -319,7 +319,7 @@ def test_cli_pass_through_unknown_args(tmp_path):
     dummy_out = tmp_path / "test.png"
     dummy_out.write_bytes(b"\x89PNG\r\n\x1a\n")
 
-    with patch("termux_diffusion.cli.generate") as mock_generate:
+    with patch("amv_diffusion.cli.generate") as mock_generate:
         mock_result = MagicMock(spec=GenerationResult)
         mock_result.path = dummy_out
         mock_generate.return_value = mock_result
@@ -341,7 +341,7 @@ def test_cli_pass_through_unknown_args(tmp_path):
 
 def test_resolve_auto_tensor_split():
     """Verify resolve_auto_tensor_split resolves 'auto' into valid comma-separated split ratios."""
-    from termux_diffusion.cluster import resolve_auto_tensor_split
+    from amv_diffusion.cluster import resolve_auto_tensor_split
 
     # When explicit, keep as-is
     srvs, ts = resolve_auto_tensor_split("192.0.2.10:50052,192.0.2.11:50052", tensor_split="40,30,30")

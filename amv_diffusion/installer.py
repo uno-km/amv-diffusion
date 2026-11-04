@@ -44,11 +44,11 @@ from .engine import (
 
 from ._version import __version__
 
-logger = logging.getLogger("termux_diffusion.installer")
+logger = logging.getLogger("amv_diffusion.installer")
 
 SD_CPP_REPO = "https://github.com/leejet/stable-diffusion.cpp"
 
-TERMUX_DIFFUSION_RELEASE_LATEST = "https://github.com/uno-km/termux-diffusion/releases/latest/download"
+TERMUX_DIFFUSION_RELEASE_LATEST = "https://github.com/uno-km/amv-diffusion/releases/latest/download"
 
 
 def get_prebuilt_base_url() -> str:
@@ -57,8 +57,8 @@ def get_prebuilt_base_url() -> str:
         return custom.rstrip("/")
     if custom_tag := os.environ.get("TERMUX_DIFFUSION_RELEASE_TAG") or os.environ.get("AMEVA_RELEASE_TAG"):
         tag = custom_tag if custom_tag.startswith("v") else f"v{custom_tag}"
-        return f"https://github.com/uno-km/termux-diffusion/releases/download/{tag}"
-    return f"https://github.com/uno-km/termux-diffusion/releases/download/v{__version__}"
+        return f"https://github.com/uno-km/amv-diffusion/releases/download/{tag}"
+    return f"https://github.com/uno-km/amv-diffusion/releases/download/v{__version__}"
 
 
 PREBUILT_BASE_URL = get_prebuilt_base_url()
@@ -73,7 +73,7 @@ def get_candidate_prebuilt_urls(filename: str = "sd-cli-cpu-android-arm64.tar.gz
     urls.append(f"{TERMUX_DIFFUSION_RELEASE_LATEST}/{filename}")
 
     # Tier 3: Installed package dynamic version matching
-    urls.append(f"https://github.com/uno-km/termux-diffusion/releases/download/v{__version__}/{filename}")
+    urls.append(f"https://github.com/uno-km/amv-diffusion/releases/download/v{__version__}/{filename}")
     return urls
 
 
@@ -165,7 +165,7 @@ def fetch_prebuilt_binary(
             if active_link.is_symlink():
                 target = str(active_link.resolve())
                 if ".local/share/ameva" in target:
-                    print("[termux-diffusion] [DEDICATE] AMEVA Runtime managed engine detected. Preserving co-existence (<0.002s).")
+                    print("[amv-diffusion] [DEDICATE] AMEVA Runtime managed engine detected. Preserving co-existence (<0.002s).")
                     return active_link
 
         # If force, clear existing binaries to guarantee fresh acquisition
@@ -179,15 +179,15 @@ def fetch_prebuilt_binary(
         if not force and cpu_bin.is_file() and is_valid_elf(cpu_bin):
             if omp_so.is_file() and is_valid_elf(omp_so):
                 active = activate_binary(bin_dir, "sd-cli-cpu")
-                print("[termux-diffusion] [OK] Verified native CPU engine already present. Skipping download (<0.002s).")
+                print("[amv-diffusion] [OK] Verified native CPU engine already present. Skipping download (<0.002s).")
                 return active
 
-        print("[termux-diffusion] Attempting Prebuilt CPU Baseline Engine installation...")
+        print("[amv-diffusion] Attempting Prebuilt CPU Baseline Engine installation...")
         try:
             # 1. Ensure OpenMP companion library (libomp.so)
             if force or not omp_so.is_file() or not is_valid_elf(omp_so):
                 omp_urls = get_candidate_prebuilt_urls("libomp-android-arm64.so")
-                print("[termux-diffusion] Provisioning OpenMP parallel runtime (libomp.so)...")
+                print("[amv-diffusion] Provisioning OpenMP parallel runtime (libomp.so)...")
                 for o_url in omp_urls:
                     try:
                         atomic_download_file(o_url, omp_so)
@@ -211,7 +211,7 @@ def fetch_prebuilt_binary(
                 downloaded = False
                 for pkg_url in candidate_urls:
                     try:
-                        print(f"[termux-diffusion] Downloading CPU baseline binary from: {pkg_url} ...")
+                        print(f"[amv-diffusion] Downloading CPU baseline binary from: {pkg_url} ...")
                         atomic_download_file(pkg_url, tar_dest)
                         downloaded = True
                         break
@@ -225,7 +225,7 @@ def fetch_prebuilt_binary(
                             member_path = os.path.realpath(os.path.join(staging_dir, member.name))
                             if not member_path.startswith(os.path.realpath(staging_dir)):
                                 raise ProvisioningError(
-                                    f"[termux-diffusion] E_TAR_PATH_ESCAPE: tarball 내 경로 탈출 시도가 감지되어 추출을 중단했습니다: {member.name}"
+                                    f"[amv-diffusion] E_TAR_PATH_ESCAPE: tarball 내 경로 탈출 시도가 감지되어 추출을 중단했습니다: {member.name}"
                                 )
                         tar.extractall(path=staging_dir)
                     tar_dest.unlink(missing_ok=True)
@@ -240,7 +240,7 @@ def fetch_prebuilt_binary(
 
             if cpu_bin.is_file() and is_valid_elf(cpu_bin) and run_binary_self_test(cpu_bin, expected_backend="cpu").stage1_load_passed:
                 active = activate_binary(bin_dir, "sd-cli-cpu")
-                print("[termux-diffusion] Fast-Track: Prebuilt CPU Baseline binary validated and activated.")
+                print("[amv-diffusion] Fast-Track: Prebuilt CPU Baseline binary validated and activated.")
                 return active
         except ProvisioningError:
             raise
@@ -275,9 +275,9 @@ def provision_engine(
             "No precompiled binary was found locally and automated acquisition from GitHub Releases failed.\n"
             "On-device compilation is disabled by default to prevent thermal throttling, excessive battery drain, and memory exhaustion.\n\n"
             "--> ACTION REQUIRED:\n"
-            "1. Ensure internet access to GitHub and run: 'termux-diffusion install'\n"
+            "1. Ensure internet access to GitHub and run: 'amv-diffusion install'\n"
             "2. Or manually download 'sd-cli-cpu-android-arm64.tar.gz' and 'libomp-android-arm64.so' from:\n"
-            "     https://github.com/uno-km/termux-diffusion/releases/latest\n"
+            "     https://github.com/uno-km/amv-diffusion/releases/latest\n"
             "3. If you explicitly want to compile from C++ source on this device, you MUST specify:\n"
             "     export TERMUX_DIFFUSION_ALLOW_SOURCE_BUILD=1\n"
             "   and optionally set compilation cores:\n"
@@ -285,11 +285,11 @@ def provision_engine(
             code="E_PREBUILT_UNAVAILABLE"
         )
 
-    print("[termux-diffusion] Initializing native ARM64 Bionic CPU engine source compilation...")
+    print("[amv-diffusion] Initializing native ARM64 Bionic CPU engine source compilation...")
 
     # Step 1: Ensure required system packages
     if is_android_termux() and shutil.which("pkg"):
-        print("[termux-diffusion] Checking build toolchains...")
+        print("[amv-diffusion] Checking build toolchains...")
         try:
             subprocess.run(
                 [
@@ -327,7 +327,7 @@ def provision_engine(
     repo_dir = build_root / "stable-diffusion.cpp"
 
     if not repo_dir.exists():
-        print(f"[termux-diffusion] Cloning {SD_CPP_REPO} (depth=1, recursive)...")
+        print(f"[amv-diffusion] Cloning {SD_CPP_REPO} (depth=1, recursive)...")
         try:
             res = subprocess.run(
                 ["git", "clone", "--depth", "1", "--recursive", SD_CPP_REPO, str(repo_dir)],
@@ -344,7 +344,7 @@ def provision_engine(
             ) from exc
 
     # Step 3: Crucial Submodule Update (Ensures ggml is present)
-    print("[termux-diffusion] Synchronizing tensor submodules (ggml)...")
+    print("[amv-diffusion] Synchronizing tensor submodules (ggml)...")
     try:
         sub_res = subprocess.run(
             ["git", "submodule", "update", "--init", "--recursive", "--depth", "1"],
@@ -380,14 +380,14 @@ def provision_engine(
 
     from .hardware import detect_hardware_profile, format_hardware_report, _build_cmake_flags
     hw_profile = detect_hardware_profile()
-    print(f"[termux-diffusion] Detected SoC: {hw_profile.soc_name}, GPU: {hw_profile.gpu_name}")
-    print(f"[termux-diffusion] Vulkan: {'Available' if hw_profile.vulkan_available else 'Not Found'}, "
+    print(f"[amv-diffusion] Detected SoC: {hw_profile.soc_name}, GPU: {hw_profile.gpu_name}")
+    print(f"[amv-diffusion] Vulkan: {'Available' if hw_profile.vulkan_available else 'Not Found'}, "
           f"OpenCL: {'Available' if hw_profile.opencl_available else 'Not Found'}")
-    print(f"[termux-diffusion] CPU Extensions: DotProd={'Y' if hw_profile.has_dotprod else 'N'} "
+    print(f"[amv-diffusion] CPU Extensions: DotProd={'Y' if hw_profile.has_dotprod else 'N'} "
           f"FP16={'Y' if hw_profile.has_fp16 else 'N'} I8MM={'Y' if hw_profile.has_i8mm else 'N'}")
-    print("[termux-diffusion] Target build backend: cpu")
+    print("[amv-diffusion] Target build backend: cpu")
 
-    print("[termux-diffusion] Configuring CMake build with device-optimized flags...")
+    print("[amv-diffusion] Configuring CMake build with device-optimized flags...")
     use_ninja = bool(shutil.which("ninja"))
     cmake_cmd = [
         "cmake", "..",
@@ -433,7 +433,7 @@ def provision_engine(
             actual_jobs = min(4, cpu_cores)  # RAM 8GB+: Up to 4 parallel jobs
 
     builder_name = "ninja" if use_ninja else "make"
-    print(f"[termux-diffusion] Compiling native Bionic binary with clang ({builder_name} sd-cli -j{actual_jobs})...")
+    print(f"[amv-diffusion] Compiling native Bionic binary with clang ({builder_name} sd-cli -j{actual_jobs})...")
     build_run_cmd = ["ninja", "sd-cli", f"-j{actual_jobs}"] if use_ninja else ["make", "sd-cli", f"-j{actual_jobs}"]
     make_res = subprocess.run(
         build_run_cmd,
@@ -447,7 +447,7 @@ def provision_engine(
         raise ProvisioningError(
             f"Compilation failed with exit code {make_res.returncode}.\n"
             f"Compiler Error:\n{err_tail}\n"
-            "Please run 'termux-diffusion doctor' to diagnose missing headers."
+            "Please run 'amv-diffusion doctor' to diagnose missing headers."
         )
 
     # Locate compiled binary
@@ -467,7 +467,7 @@ def provision_engine(
     temp_bin.chmod(0o755)
     os.replace(temp_bin, target_bin)
 
-    print(f"[termux-diffusion] Engine provisioned successfully at: {target_bin}")
+    print(f"[amv-diffusion] Engine provisioned successfully at: {target_bin}")
     install_auxiliary_assets()
     return target_bin.resolve()
 
@@ -487,11 +487,11 @@ def install_auxiliary_assets() -> None:
                 if not dest.exists():
                     shutil.copy2(asset, dest)
                     copied_count += 1
-                    logger.info("[termux-diffusion] Assetized prompt cache entry: %s", asset.name)
+                    logger.info("[amv-diffusion] Assetized prompt cache entry: %s", asset.name)
         if copied_count > 0:
-            print(f"[termux-diffusion] Deployed {copied_count} bundled prompt cache asset(s).")
+            print(f"[amv-diffusion] Deployed {copied_count} bundled prompt cache asset(s).")
 
-    print(f"[termux-diffusion] Prompt cache assets initialized at: {prompt_cache_target}")
+    print(f"[amv-diffusion] Prompt cache assets initialized at: {prompt_cache_target}")
 
 
 # Re-export diagnostic utilities from .doctor for backward compatibility

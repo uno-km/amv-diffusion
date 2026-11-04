@@ -5,8 +5,8 @@
 import os
 import tempfile
 from pathlib import Path
-from termux_diffusion.purger import purge_idle_processes, IMMORTAL_WHITELIST_COMM
-from termux_diffusion.safety import (
+from amv_diffusion.purger import purge_idle_processes, IMMORTAL_WHITELIST_COMM
+from amv_diffusion.safety import (
     evaluate_safe_memory_budget,
     save_latent_checkpoint,
     load_latent_checkpoint,

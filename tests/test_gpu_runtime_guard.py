@@ -10,8 +10,8 @@ from unittest.mock import patch
 
 import pytest
 
-from termux_diffusion import cli, hardware
-from termux_diffusion.exceptions import ExitCode, PlatformNotSupportedError, RuntimeRequiredError
+from amv_diffusion import cli, hardware
+from amv_diffusion.exceptions import ExitCode, PlatformNotSupportedError, RuntimeRequiredError
 
 
 def _runtime(version):
@@ -25,7 +25,7 @@ def test_explicit_gpu_without_runtime_stops(device):
             hardware.resolve_device_backend(device)
     text = str(info.value)
     assert isinstance(info.value, PlatformNotSupportedError)
-    assert "[AMU_ERR_RUNTIME_REQUIRED] termux-diffusion:" in text
+    assert "[AMU_ERR_RUNTIME_REQUIRED] amv-diffusion:" in text
     assert "not installed" in text
     assert "no CPU fallback was used" in text
     assert "AMUDA" in text
@@ -81,9 +81,9 @@ def test_package_imports_without_numpy_and_pillow():
         "import sys\n"
         "sys.modules['numpy'] = None\n"
         "sys.modules['PIL'] = None\n"
-        "import termux_diffusion\n"
+        "import amv_diffusion\n"
         "try:\n"
-        "    termux_diffusion.refine_face_regions\n"
+        "    amv_diffusion.refine_face_regions\n"
         "except ImportError:\n"
         "    sys.exit(0)\n"
         "sys.exit(3)\n"

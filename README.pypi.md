@@ -1,8 +1,8 @@
-# Termux-Diffusion (Python)
+# AMV-Diffusion (Python)
 
-[![PyPI](https://img.shields.io/pypi/v/termux-diffusion.svg?style=flat-square&color=0369a1)](https://pypi.org/project/termux-diffusion/)
-[![Python](https://img.shields.io/pypi/pyversions/termux-diffusion.svg?style=flat-square)](https://pypi.org/project/termux-diffusion/)
-[![License](https://img.shields.io/badge/License-Apache_2.0-004499.svg?style=flat-square)](https://github.com/uno-km/termux-diffusion)
+[![PyPI](https://img.shields.io/pypi/v/amv-diffusion.svg?style=flat-square&color=0369a1)](https://pypi.org/project/amv-diffusion/)
+[![Python](https://img.shields.io/pypi/pyversions/amv-diffusion.svg?style=flat-square)](https://pypi.org/project/amv-diffusion/)
+[![License](https://img.shields.io/badge/License-Apache_2.0-004499.svg?style=flat-square)](https://github.com/uno-km/amv-diffusion)
 
 > **Official Z-Image Turbo (6.0B DiT) & Pure Native On-Device Diffusion Acceleration for Android Termux & Samsung Galaxy.**  
 > *Zero PRoot. Zero Virtualization. 100% Native ARM64 Bionic libc, Khronos Vulkan 1.1+ GPU Shaders & NEON SIMD Vector Engine.*
@@ -20,7 +20,7 @@
 
 ## 🚀 Major Breakthrough: 6.0B DiT (Z-Image Turbo) Sovereign Mobile Execution
 
-`termux-diffusion v1.8.0` introduces official production support for **Z-Image Turbo**, empowering mobile devices to execute modern **6.0 Billion Parameter Diffusion Transformers (DiT)** natively on-device.
+`amv-diffusion v1.8.0` introduces official production support for **Z-Image Turbo**, empowering mobile devices to execute modern **6.0 Billion Parameter Diffusion Transformers (DiT)** natively on-device.
 
 ### 🌟 Tri-Engine Asymmetric Architecture
 * **Text Encoder (CPU 4-Core)**: 4.0B LLM (`Qwen3-4B-Instruct-2507-Q2_K.gguf`) performs dense context embedding on CPU Big/Prime cores (`clip_on_cpu=True`).
@@ -32,7 +32,7 @@
 
 ## 📸 Sovereign Physical Verification: Galaxy S21 DiT 8-Step Output
 
-* **Verification Image**: [Galaxy S21 Z-Image Turbo 8-Step PNG Artifact](https://raw.githubusercontent.com/uno-km/termux-diffusion/main/docs/research/s21_z_image_turbo_8step.png)
+* **Verification Image**: [Galaxy S21 Z-Image Turbo 8-Step PNG Artifact](https://raw.githubusercontent.com/uno-km/amv-diffusion/main/docs/research/s21_z_image_turbo_8step.png)
 * **Verification Prompt (Ground Truth)**:
   ```text
   "A cinematic photo of a neon cybernetic tiger walking in Seoul street at night"
@@ -52,7 +52,7 @@
 * **Runtime Stability**: 100% completion achieved with zero Out-of-Memory (LMK) aborts and zero thermal throttling termination.
 
 ### 🔬 Academic Research & Lab Report Reference
-* **Full Technical Research Report**: [Galaxy S21 Z-Image Turbo Vulkan Research Report](https://github.com/uno-km/termux-diffusion/blob/main/docs/research/s21_z_image_turbo_vulkan_research_report.md)
+* **Full Technical Research Report**: [Galaxy S21 Z-Image Turbo Vulkan Research Report](https://github.com/uno-km/amv-diffusion/blob/main/docs/research/s21_z_image_turbo_vulkan_research_report.md)
 * **Academic Research Paper**: [AMEVA Labs | Sovereign On-Device AI Research, Newsletter & Discussion](https://uno-km.vercel.app/labs/index.html?menu=research-papers&post=33)
 
 ---
@@ -62,14 +62,14 @@
 ### 1. Installation & Provisioning
 ```bash
 pkg update && pkg install -y python clang termux-api
-pip install termux-diffusion
-termux-diffusion install
+pip install amv-diffusion
+amv-diffusion install
 ```
 
 ### 2. Python API Practical Code Example
 
 ```python
-import termux_diffusion as td
+import amv_diffusion as td
 
 # 1. Official Z-Image Turbo 6.0B DiT Synthesis via Python API
 image_path = td.generate(
@@ -130,7 +130,7 @@ print(f"Generated via DreamShaper 8 LCM: {lcm_path}")
 ## 🌐 Official Documentation & Ecosystem Links
 - [Official Architecture & API Reference](https://uno-km.vercel.app/lib/diffusion/)
 - [Advanced Parameters Handbook](https://uno-km.vercel.app/lib/diffusion/advanced-parameters.html)
-- [GitHub Repository](https://github.com/uno-km/termux-diffusion)
+- [GitHub Repository](https://github.com/uno-km/amv-diffusion)
 - [AMEVA Open-Source Foundation Portal](https://uno-km.vercel.app/foundation/index.html)
 
 ---

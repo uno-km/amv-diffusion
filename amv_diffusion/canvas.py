@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
-"""Mobile Canva Studio Engine for Termux-Diffusion.
+"""Mobile Canva Studio Engine for AMV-Diffusion.
 
 Provides production-grade on-device graphics AI tools without cloud dependencies:
 1. Magic Eraser (magic_eraser): Fast object removal and background reconstruction.
@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
-logger = logging.getLogger("termux_diffusion.canvas")
+logger = logging.getLogger("amv_diffusion.canvas")
 
 
 @dataclass

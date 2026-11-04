@@ -6,7 +6,7 @@ import os
 import pytest
 from unittest.mock import patch, MagicMock
 
-from termux_diffusion.hardware import (
+from amv_diffusion.hardware import (
     ComputeBackend,
     HardwareProfile,
     _read_cpuinfo_features,
@@ -57,7 +57,7 @@ def test_resolve_device_backend_auto():
 
 def test_resolve_device_backend_vulkan_strict():
     """If Vulkan is requested, it must resolve if available or raise PlatformNotSupportedError."""
-    from termux_diffusion.exceptions import PlatformNotSupportedError
+    from amv_diffusion.exceptions import PlatformNotSupportedError
     try:
         device, ngl = resolve_device_backend("vulkan")
         assert device == "vulkan"
@@ -101,7 +101,7 @@ def test_cmake_flags_include_march_when_arm64():
 
 def test_cmake_flags_vulkan_flag_when_available():
     """Vulkan cmake flags must include -DSD_VULKAN=ON and library path."""
-    from termux_diffusion.hardware import GPUDriverInfo
+    from amv_diffusion.hardware import GPUDriverInfo
     profile = HardwareProfile(
         cpu_arch="aarch64",
         vulkan_available=True,
@@ -125,7 +125,7 @@ def test_cpuinfo_features_returns_list():
 
 def test_gpu_without_ameva_runtime_raises_runtime_required():
     """Requesting GPU when ameva-runtime is not installed must stop with the shared AMU_ERR_RUNTIME_REQUIRED."""
-    from termux_diffusion.exceptions import PlatformNotSupportedError
+    from amv_diffusion.exceptions import PlatformNotSupportedError
     with patch("ameva_device.runtime_guard.installed_runtime_version", return_value=None):
         with pytest.raises(PlatformNotSupportedError) as exc_info:
             resolve_device_backend("gpu")
@@ -135,7 +135,7 @@ def test_gpu_without_ameva_runtime_raises_runtime_required():
 
 def test_auto_without_ameva_runtime_defaults_to_cpu():
     """Auto mode without ameva-runtime must default cleanly to CPU with info message."""
-    with patch("termux_diffusion.hardware._resolve_ameva_runtime", return_value=None):
+    with patch("amv_diffusion.hardware._resolve_ameva_runtime", return_value=None):
         backend, ngl = resolve_device_backend("auto")
         assert backend == "cpu"
         assert ngl == 0
@@ -144,10 +144,10 @@ def test_auto_without_ameva_runtime_defaults_to_cpu():
 def test_adreno_650_gpu_supported_with_vulkan_driver():
     """Verify that Adreno 650 with Vulkan driver resolves to vulkan backend."""
     mock_ameva = MagicMock()
-    with patch("termux_diffusion.hardware._resolve_ameva_runtime", return_value=mock_ameva), patch("ameva_device.runtime_guard.installed_runtime_version", return_value="2.8.1"):
-        with patch("termux_diffusion.hardware._detect_gpu_name", return_value="Adreno (TM) 650"):
-            with patch("termux_diffusion.hardware._detect_soc_name", return_value="SM8250"):
-                with patch("termux_diffusion.hardware.detect_hardware_profile") as mock_prof:
+    with patch("amv_diffusion.hardware._resolve_ameva_runtime", return_value=mock_ameva), patch("ameva_device.runtime_guard.installed_runtime_version", return_value="2.8.1"):
+        with patch("amv_diffusion.hardware._detect_gpu_name", return_value="Adreno (TM) 650"):
+            with patch("amv_diffusion.hardware._detect_soc_name", return_value="SM8250"):
+                with patch("amv_diffusion.hardware.detect_hardware_profile") as mock_prof:
                     prof = MagicMock()
                     prof.vulkan_available = True
                     prof.recommended_backend = MagicMock(value="vulkan")
@@ -161,10 +161,10 @@ def test_adreno_650_gpu_supported_with_vulkan_driver():
 def test_adreno_830_gpu_supported_with_vulkan_driver():
     """Verify that Adreno 830 with Vulkan driver resolves to vulkan backend after v2.7.2 shader repair."""
     mock_ameva = MagicMock()
-    with patch("termux_diffusion.hardware._resolve_ameva_runtime", return_value=mock_ameva), patch("ameva_device.runtime_guard.installed_runtime_version", return_value="2.8.1"):
-        with patch("termux_diffusion.hardware._detect_gpu_name", return_value="Adreno (TM) 830"):
-            with patch("termux_diffusion.hardware._detect_soc_name", return_value="SM8750"):
-                with patch("termux_diffusion.hardware.detect_hardware_profile") as mock_prof:
+    with patch("amv_diffusion.hardware._resolve_ameva_runtime", return_value=mock_ameva), patch("ameva_device.runtime_guard.installed_runtime_version", return_value="2.8.1"):
+        with patch("amv_diffusion.hardware._detect_gpu_name", return_value="Adreno (TM) 830"):
+            with patch("amv_diffusion.hardware._detect_soc_name", return_value="SM8750"):
+                with patch("amv_diffusion.hardware.detect_hardware_profile") as mock_prof:
                     prof = MagicMock()
                     prof.vulkan_available = True
                     prof.recommended_backend = MagicMock(value="vulkan")

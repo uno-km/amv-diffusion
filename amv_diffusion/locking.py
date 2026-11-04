@@ -9,7 +9,7 @@ from typing import Optional
 
 from .exceptions import InstallLockError
 
-logger = logging.getLogger("termux_diffusion.locking")
+logger = logging.getLogger("amv_diffusion.locking")
 
 
 class InstallLock:
@@ -88,7 +88,7 @@ class InstallLock:
                             return False
                         if not alive:
                             logger.warning(
-                                "[termux-diffusion] Stale installation lock detected (PID: %d is dead). Auto-reclaiming lock.",
+                                "[amv-diffusion] Stale installation lock detected (PID: %d is dead). Auto-reclaiming lock.",
                                 pid,
                             )
                             self.lock_file.unlink(missing_ok=True)

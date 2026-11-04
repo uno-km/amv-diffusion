@@ -5,7 +5,7 @@ import pytest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-from termux_diffusion.workflow import (
+from amv_diffusion.workflow import (
     WorkflowParser,
     DAGEngine,
     WorkflowExecutor,
@@ -17,7 +17,7 @@ from termux_diffusion.workflow import (
     NODE_REGISTRY,
     NodeConnection,
 )
-from termux_diffusion.core import GenerationResult
+from amv_diffusion.core import GenerationResult
 
 
 SAMPLE_API_WORKFLOW = {
@@ -230,7 +230,7 @@ def test_end_to_end_mock_execution(tmp_path):
         elapsed_sec=1.5
     )
 
-    with patch("termux_diffusion.core.generate", return_value=mock_result) as mock_gen:
+    with patch("amv_diffusion.core.generate", return_value=mock_result) as mock_gen:
         res = execute_workflow(SAMPLE_API_WORKFLOW, output_dir=tmp_path, device="cpu")
         assert res.success is True
         assert len(res.output_images) == 1
@@ -243,7 +243,7 @@ def test_end_to_end_mock_execution(tmp_path):
 
 
 def test_inspect_workflow_details():
-    from termux_diffusion.workflow import inspect_workflow_details
+    from amv_diffusion.workflow import inspect_workflow_details
 
     res = inspect_workflow_details(SAMPLE_UI_WORKFLOW)
     assert res["format"] == "UI_GRAPH"
@@ -268,7 +268,7 @@ def test_inspect_workflow_details():
 
 def test_update_workflow_node_parameter_ui():
     import copy
-    from termux_diffusion.workflow import update_workflow_node_parameter, inspect_workflow_details
+    from amv_diffusion.workflow import update_workflow_node_parameter, inspect_workflow_details
 
     wf = copy.deepcopy(SAMPLE_UI_WORKFLOW)
     # Update KSampler (node 3)
@@ -298,7 +298,7 @@ def test_update_workflow_node_parameter_ui():
 
 def test_update_workflow_node_parameter_api():
     import copy
-    from termux_diffusion.workflow import update_workflow_node_parameter, inspect_workflow_details
+    from amv_diffusion.workflow import update_workflow_node_parameter, inspect_workflow_details
 
     wf = copy.deepcopy(SAMPLE_API_WORKFLOW)
     update_workflow_node_parameter(wf, "3", {
@@ -317,14 +317,14 @@ def test_update_workflow_node_parameter_api():
 
 def test_save_and_list_user_workflow(tmp_path, monkeypatch):
     import copy
-    from termux_diffusion.workflow import (
+    from amv_diffusion.workflow import (
         save_user_workflow,
         list_builtin_workflows,
         get_builtin_workflow
     )
 
     user_wf_dir = tmp_path / "user_workflows"
-    monkeypatch.setattr("termux_diffusion.workflow.get_user_workflows_dir", lambda: user_wf_dir)
+    monkeypatch.setattr("amv_diffusion.workflow.get_user_workflows_dir", lambda: user_wf_dir)
 
     wf = copy.deepcopy(SAMPLE_UI_WORKFLOW)
     saved = save_user_workflow(
@@ -556,8 +556,8 @@ def test_z_image_turbo_native_flat_workflow(tmp_path):
     mock_img = tmp_path / "test_turbo.png"
     mock_img.write_bytes(b"\x89PNG\r\n\x1a\n")
 
-    with patch("termux_diffusion.workflow.handle_checkpoint_loader") as mock_ckpt, \
-         patch("termux_diffusion.core.generate") as mock_gen:
+    with patch("amv_diffusion.workflow.handle_checkpoint_loader") as mock_ckpt, \
+         patch("amv_diffusion.core.generate") as mock_gen:
         mock_ckpt.return_value = {"model": "z_image_turbo", "clip": "qwen_3_4b", "vae": "ae"}
         mock_gen.return_value = GenerationResult(
             path=mock_img,

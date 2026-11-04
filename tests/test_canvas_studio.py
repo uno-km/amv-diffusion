@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Tuple
 from PIL import Image, ImageDraw
 
-from termux_diffusion.canvas import (
+from amv_diffusion.canvas import (
     magic_eraser,
     magic_grab,
     magic_expand,

@@ -6,8 +6,8 @@ import urllib.error
 import pytest
 from unittest.mock import patch, MagicMock
 
-from termux_diffusion.web import DiffusionWebServer
-from termux_diffusion.core import GenerationResult
+from amv_diffusion.web import DiffusionWebServer
+from amv_diffusion.core import GenerationResult
 
 
 @pytest.fixture
@@ -95,7 +95,7 @@ def test_api_workflows(test_server):
 
 
 def test_api_generate_dispatch(test_server):
-    with patch("termux_diffusion.core.generate") as mock_gen:
+    with patch("amv_diffusion.core.generate") as mock_gen:
         mock_gen.return_value = MagicMock(
             path=MagicMock(name="test.png"),
             elapsed_sec=1.2,
@@ -129,10 +129,10 @@ def test_server_default_port():
 
 
 def test_cli_web_port_args():
-    from termux_diffusion.cli import main
+    from amv_diffusion.cli import main
 
     # Test parser behavior with --port
-    with patch("termux_diffusion.web.run_web_server") as mock_run:
+    with patch("amv_diffusion.web.run_web_server") as mock_run:
         # Case 1: no --port specified
         main(["web"])
         mock_run.assert_called_with(host="0.0.0.0", port=11553, blocking=True)
@@ -152,7 +152,7 @@ def test_workflow_update_node_and_save_api(test_server, tmp_path, monkeypatch):
     from tests.test_workflow import SAMPLE_UI_WORKFLOW
 
     user_wf_dir = tmp_path / "user_workflows"
-    monkeypatch.setattr("termux_diffusion.workflow.get_user_workflows_dir", lambda: user_wf_dir)
+    monkeypatch.setattr("amv_diffusion.workflow.get_user_workflows_dir", lambda: user_wf_dir)
 
     # 1. Test update_node
     update_payload = {
@@ -222,7 +222,7 @@ def test_api_queue_and_metrics(test_server):
 
 
 def test_queue_dispatch_cancel_and_clear(test_server, monkeypatch):
-    from termux_diffusion import web
+    from amv_diffusion import web
 
     # Simulate running job to test queue insertion
     with web._STATE_LOCK:

@@ -12,19 +12,19 @@ if os.path.exists(readme_path):
         long_description = f.read()
 
 setup(
-    name="termux-diffusion",
+    name="amv-diffusion",
     version="1.8.0",
     description="On-device Stable Diffusion runtime utilizing device resources for Android Termux & Samsung Galaxy (Dual-Engine Python & Node.js)",
     long_description=long_description,
     long_description_content_type="text/markdown",
     author="uno-km (AMEVA Foundation)",
     author_email="zhfldk014745@naver.com",
-    url="https://github.com/uno-km/termux-diffusion",
+    url="https://github.com/uno-km/amv-diffusion",
     project_urls={
-        "Documentation": "https://uno-km.github.io/termux-diffusion/",
-        "npm Package": "https://www.npmjs.com/package/termux-diffusion",
-        "Bug Tracker": "https://github.com/uno-km/termux-diffusion/issues",
-        "Source": "https://github.com/uno-km/termux-diffusion",
+        "Documentation": "https://uno-km.github.io/amv-diffusion/",
+        "npm Package": "https://www.npmjs.com/package/amv-diffusion",
+        "Bug Tracker": "https://github.com/uno-km/amv-diffusion/issues",
+        "Source": "https://github.com/uno-km/amv-diffusion",
     },
     keywords=[
         "stable-diffusion", "diffusion", "termux", "android", "samsung-galaxy",
@@ -35,7 +35,7 @@ setup(
     ],
     packages=find_packages(),
     package_data={
-        "termux_diffusion": [
+        "amv_diffusion": [
             "py.typed",
             "data/*.json",
             "data/*.pub",
@@ -49,9 +49,9 @@ setup(
     ],
     entry_points={
         "console_scripts": [
-            "termux-diffusion = termux_diffusion.cli:main",
-            "termux-diffusion-install = termux_diffusion.cli:run_install_cli",
-            "termux-diffusion-doctor = termux_diffusion.cli:run_doctor_cli",
+            "amv-diffusion = amv_diffusion.cli:main",
+            "amv-diffusion-install = amv_diffusion.cli:run_install_cli",
+            "amv-diffusion-doctor = amv_diffusion.cli:run_doctor_cli",
         ],
     },
     classifiers=[

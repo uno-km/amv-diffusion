@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
 import time
 import sys
-import termux_diffusion as td
+import amv_diffusion as td
 
 print("[TEST] Initializing engine with device='gpu'...")
 t0 = time.time()

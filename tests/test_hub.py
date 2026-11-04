@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
-"""Unit tests for termux-diffusion Model Hub, GGUF validator, SHA256, and cache manager."""
+"""Unit tests for amv-diffusion Model Hub, GGUF validator, SHA256, and cache manager."""
 
 import hashlib
 import os
@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 import pytest
 
-from termux_diffusion.hub import (
+from amv_diffusion.hub import (
     DEFAULT_PRESETS,
     clear_cache,
     get_cache_dir,
@@ -22,7 +22,7 @@ from termux_diffusion.hub import (
     validate_gguf_file,
     verify_file_sha256,
 )
-from termux_diffusion.exceptions import ModelNotFoundError
+from amv_diffusion.exceptions import ModelNotFoundError
 
 
 @pytest.fixture

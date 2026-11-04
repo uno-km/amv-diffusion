@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
-"""Unit tests for Mobile FaceDetailer module (termux_diffusion/detailer.py)."""
+"""Unit tests for Mobile FaceDetailer module (amv_diffusion/detailer.py)."""
 
 import pytest
 import numpy as np
@@ -8,14 +8,14 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 from unittest.mock import patch, MagicMock
 
-from termux_diffusion.detailer import (
+from amv_diffusion.detailer import (
     calculate_iou,
     non_max_suppression,
     create_feathered_mask,
     detect_faces_on_image,
     refine_face_regions,
 )
-from termux_diffusion.core import generate, VALID_SCHEDULERS, VALID_SAMPLERS
+from amv_diffusion.core import generate, VALID_SCHEDULERS, VALID_SAMPLERS
 
 
 def test_iou_calculation():
@@ -67,7 +67,7 @@ def test_detect_faces_mock(tmp_path):
     img_path = tmp_path / "test_detect.png"
     img.save(img_path)
 
-    # Mock termux_vision to return detections
+    # Mock amv_vision to return detections
     mock_bbox = MagicMock()
     mock_bbox.left = 30
     mock_bbox.top = 30
@@ -75,7 +75,7 @@ def test_detect_faces_mock(tmp_path):
     mock_bbox.bottom = 80
     mock_det = MagicMock(bbox=mock_bbox)
 
-    with patch.dict("sys.modules", {"termux_vision": MagicMock(detect_faces=lambda _: [mock_det])}):
+    with patch.dict("sys.modules", {"amv_vision": MagicMock(detect_faces=lambda _: [mock_det])}):
         boxes = detect_faces_on_image(img_path, min_face_size=20)
         assert len(boxes) == 1
         assert boxes[0] == (30, 30, 80, 80)
@@ -96,7 +96,7 @@ def test_refine_face_regions_pipeline(tmp_path):
         refined = Image.new("RGB", (512, 512), color=(255, 200, 180))
         refined.save(output, "PNG")
 
-    with patch("termux_diffusion.detailer.detect_faces_on_image", return_value=mock_boxes):
+    with patch("amv_diffusion.detailer.detect_faces_on_image", return_value=mock_boxes):
         result_path = refine_face_regions(
             image_path=base_path,
             generator_func=fake_generator,
@@ -137,12 +137,12 @@ def test_z_image_turbo_auto_scheduler_flux(tmp_path):
         dummy_out.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
         return mock_proc
 
-    with patch("termux_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("termux_diffusion.core.resolve_model_path", return_value=dummy_model), \
-         patch("termux_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
-         patch("termux_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
-         patch("termux_diffusion.core.subprocess.Popen", side_effect=fake_popen), \
-         patch("termux_diffusion.core.export_to_android_gallery", return_value=dummy_out):
+    with patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
+         patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
+         patch("amv_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
+         patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")), \
+         patch("amv_diffusion.core.subprocess.Popen", side_effect=fake_popen), \
+         patch("amv_diffusion.core.export_to_android_gallery", return_value=dummy_out):
 
         res = generate(
             prompt="korean couple portrait",
