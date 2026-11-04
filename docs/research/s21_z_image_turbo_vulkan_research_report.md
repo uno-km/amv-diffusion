@@ -154,12 +154,12 @@
 * **파일명**: `s21_z_image_turbo_8step.png`
 * **파일 크기**: `627,838 Bytes` (약 614 KB)
 * **이미지 포맷**: PNG (Portable Network Graphics), 512 x 512, 8-bit/color RGB, non-interlaced
-* **호스트 아티팩트 보관 경로**: `C:\Users\GAME\.gemini\antigravity\brain\8fc88893-96f3-4ae8-a1a5-39bcc085597c\s21_z_image_turbo_8step.png`
+* **호스트 아티팩트 보관 경로**: `docs/research/images/s21_z_image_turbo_8step.png`
 * **단말 시스템 보관 경로**: `/sdcard/Pictures/TermuxDiffusion/s21_z_image_turbo_8step.png` (삼성 갤러리 앱과 자동 동기화 완료)
 
 ### 2) 영구 동결 이미지 렌더링
 
-![Galaxy S21 8-Step Z-Image Turbo 렌더링 결과](C:/Users/GAME/.gemini/antigravity/brain/8fc88893-96f3-4ae8-a1a5-39bcc085597c/s21_z_image_turbo_8step.png)
+![Galaxy S21 8-Step Z-Image Turbo 렌더링 결과](images/s21_z_image_turbo_8step.png)
 
 ### 3) 렌더링 화질의 공학적 분석
 1. **사이버네틱 아머 플레이트의 기하학적 엣지**:
@@ -200,18 +200,18 @@
 ### 2) 3대 모델별 화질 렌더링 및 시각적 비교
 
 #### ① [초고속 프리뷰형] SDXS (2-Step, 54초 완주)
-![Galaxy S21 SDXS 2-Step 결과](C:/Users/GAME/.gemini/antigravity/brain/8fc88893-96f3-4ae8-a1a5-39bcc085597c/s21_sdxs_tiger_2step.png)
+![Galaxy S21 SDXS 2-Step 결과](images/s21_sdxs_tiger_2step.png)
 * **화질 특성**: 54초라는 극단적으로 빠른 시간 내에 네온 거리 배경과 호랑이 형태의 사이버네틱 인물 실루엣을 생성해 냅니다. 빠른 레이아웃 확인 및 실시간 인터랙티브 프리뷰에 최적화되어 있으나, 2스텝의 한계로 인해 얼굴 및 관절부 텍스처가 다소 추상화(Abstract)되는 경향이 있습니다.
 
 #### ② [표준 확산형] DreamShaper 8 LCM (6-Step, 16분 40초 완주)
-![Galaxy S21 DreamShaper 8 LCM 6-Step 결과](C:/Users/GAME/.gemini/antigravity/brain/8fc88893-96f3-4ae8-a1a5-39bcc085597c/s21_anime_tiger_6step.png)
+![Galaxy S21 DreamShaper 8 LCM 6-Step 결과](images/s21_anime_tiger_6step.png)
 * **화질 특성**: 10억 파라미터 표준 UNet 기반 모델로, 6스텝 LCM 스케줄러를 통해 밤거리 골목길(서울 분위기의 등불과 상점가 원근감)을 당당하게 걸어 나오는 사실적인 호랑이 전신을 렌더링해 냈습니다.
   1. 보도블록의 입체적 텍스처와 등불 반사광이 선명하게 표현됨.
   2. 호랑이의 역동적인 줄무늬, 발톱, 맹수 특유의 얼굴 윤곽선이 뚜렷한 대비를 형성함.
   3. 실시간형(SDXS) 대비 사실적 묘사력이 획기적으로 향상되어 표준 온디바이스 일러스트 및 사실화 표현에 완벽히 부합함.
 
 #### ③ [최첨단 초거대 DiT형] Z-Image Turbo (8-Step, 세계 최초 모바일 완주)
-![Galaxy S21 Z-Image Turbo 8-Step 결과](C:/Users/GAME/.gemini/antigravity/brain/8fc88893-96f3-4ae8-a1a5-39bcc085597c/s21_z_image_turbo_8step.png)
+![Galaxy S21 Z-Image Turbo 8-Step 결과](images/s21_z_image_turbo_8step.png)
 * **화질 특성**: 60억 파라미터 Diffusion Transformer와 40억 LLM(Qwen3)의 문맥 이해력이 결합되어 압도적인 물리적 일관성을 발휘합니다.
   1. 호랑이 얼굴의 미세 수염(Whiskers) 한 올 한 올이 배경과 분리되는 극세 해상도 달성.
   2. 젖은 아스팔트 노면의 물리 기반 스펙큘러 네온 반사광(PBR Specular Reflection) 정밀 재현.
