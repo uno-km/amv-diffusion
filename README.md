@@ -90,7 +90,7 @@
 
 ### 🔬 Academic Research & Lab Milestone Report
 * **Full Technical Research Report**: [Galaxy S21 Z-Image Turbo Vulkan Research Report](docs/research/s21_z_image_turbo_vulkan_research_report.md)
-* **AMEVA Edge Systems Lab (AESL)**: [https://uno-km.vercel.app/labs/index.html?menu=research-papers&post=33](https://uno-km.vercel.app/labs/index.html?menu=research-papers&post=33)
+* **AMEVA Edge Systems Lab (AESL)**: [https://ameva.pro/labs/index.html?menu=research-papers&post=33](https://ameva.pro/labs/index.html?menu=research-papers&post=33)
 
 ---
 
@@ -229,10 +229,10 @@ main().catch(console.error);
 ---
 
 ## 🌐 Official Ecosystem Documentation
-- [Official Architecture & API Reference](https://uno-km.vercel.app/lib/diffusion/)
-- [Advanced Parameters Handbook](https://uno-km.vercel.app/lib/diffusion/advanced-parameters.html)
+- [Official Architecture & API Reference](https://ameva.pro/lib/diffusion/)
+- [Advanced Parameters Handbook](https://ameva.pro/lib/diffusion/advanced-parameters.html)
 - [Galaxy S21 Z-Image Turbo Research Report](docs/research/s21_z_image_turbo_vulkan_research_report.md)
-- [AMEVA Open-Source Foundation Portal](https://uno-km.vercel.app/foundation/index.html)
+- [AMEVA Open-Source Foundation Portal](https://ameva.pro/foundation/index.html)
 
 ---
 

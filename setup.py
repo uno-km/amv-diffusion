@@ -13,7 +13,7 @@ if os.path.exists(readme_path):
 
 setup(
     name="amv-diffusion",
-    version="1.8.0",
+    version="3.0.1",
     description="On-device Stable Diffusion runtime utilizing device resources for Android Termux & Samsung Galaxy (Dual-Engine Python & Node.js)",
     long_description=long_description,
     long_description_content_type="text/markdown",
@@ -21,7 +21,7 @@ setup(
     author_email="zhfldk014745@naver.com",
     url="https://github.com/uno-km/amv-diffusion",
     project_urls={
-        "Documentation": "https://uno-km.github.io/amv-diffusion/",
+        "Documentation": "https://ameva.pro/lib/diffusion/",
         "npm Package": "https://www.npmjs.com/package/amv-diffusion",
         "Bug Tracker": "https://github.com/uno-km/amv-diffusion/issues",
         "Source": "https://github.com/uno-km/amv-diffusion",

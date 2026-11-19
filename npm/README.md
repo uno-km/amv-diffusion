@@ -53,7 +53,7 @@
 
 ### 🔬 Academic Research & Lab Report Reference
 * **Full Technical Research Report**: [Galaxy S21 Z-Image Turbo Vulkan Research Report](https://github.com/uno-km/amv-diffusion/blob/main/docs/research/s21_z_image_turbo_vulkan_research_report.md)
-* **Academic Research Paper**: [AMEVA Labs | Sovereign On-Device AI Research, Newsletter & Discussion](https://uno-km.vercel.app/labs/index.html?menu=research-papers&post=33)
+* **Academic Research Paper**: [AMEVA Labs | Sovereign On-Device AI Research, Newsletter & Discussion](https://ameva.pro/labs/index.html?menu=research-papers&post=33)
 
 ---
 
@@ -132,10 +132,10 @@ runSynthesis().catch(console.error);
 ---
 
 ## 🌐 Official Documentation & Ecosystem Links
-- [Official Architecture & API Reference](https://uno-km.vercel.app/lib/diffusion/)
-- [Advanced Parameters Handbook](https://uno-km.vercel.app/lib/diffusion/advanced-parameters.html)
+- [Official Architecture & API Reference](https://ameva.pro/lib/diffusion/)
+- [Advanced Parameters Handbook](https://ameva.pro/lib/diffusion/advanced-parameters.html)
 - [GitHub Repository](https://github.com/uno-km/amv-diffusion)
-- [AMEVA Open-Source Foundation Portal](https://uno-km.vercel.app/foundation/index.html)
+- [AMEVA Open-Source Foundation Portal](https://ameva.pro/foundation/index.html)
 
 ---
 
