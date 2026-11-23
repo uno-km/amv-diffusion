@@ -494,10 +494,10 @@ function detectHardwareProfile() {
 
 function _resolveAmevaRuntime() {
   try {
-    return require('@unokm/ameva-runtime');
+    return require('amv-runtime');
   } catch (_) {
     try {
-      return require('ameva-runtime');
+      return require('@ameva/runtime'); // 2.8.1 and earlier
     } catch (__) {
       return null;
     }
@@ -527,7 +527,7 @@ function resolveDeviceBackend(requestedDevice) {
 
   if (req === 'auto') {
     if (!amevaRuntime) {
-      console.log('[INFO] ameva-runtime is not installed. Defaulting to CPU backend.');
+      console.log('[INFO] amv-runtime is not installed. Defaulting to CPU backend.');
       return { effectiveDevice: 'cpu', nglLayers: 0 };
     }
     const profile = detectHardwareProfile();
@@ -553,12 +553,12 @@ function resolveDeviceBackend(requestedDevice) {
   if (req === 'vulkan' || req === 'gpu') {
     if (!amevaRuntime) {
       throw new Error(
-        "[ERROR: AMEVA-DIFFUSION-E001] GPU acceleration requires 'ameva-runtime'.\n" +
-        "Cause: Hardware abstraction provider 'ameva-runtime' is not installed.\n" +
+        "[ERROR: AMEVA-DIFFUSION-E001] GPU acceleration requires 'amv-runtime'.\n" +
+        "Cause: Hardware abstraction provider 'amv-runtime' is not installed.\n" +
         "Action Required: Install the hardware acceleration package via:\n" +
-        "  - Node.js: npm install @unokm/ameva-runtime\n" +
-        "  - Python: pip install ameva-runtime\n" +
-        "Documentation: https://github.com/uno-km/ameva-runtime"
+        "  - Node.js: npm install amv-runtime\n" +
+        "  - Python: pip install amv-runtime\n" +
+        "Documentation: https://github.com/uno-km/amv-runtime-releases"
       );
     }
     const profile = detectHardwareProfile();
