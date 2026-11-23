@@ -13,7 +13,7 @@ if os.path.exists(readme_path):
 
 setup(
     name="amv-diffusion",
-    version="3.0.1",
+    version="3.0.2",
     description="On-device Stable Diffusion runtime utilizing device resources for Android Termux & Samsung Galaxy (Dual-Engine Python & Node.js)",
     long_description=long_description,
     long_description_content_type="text/markdown",
@@ -45,7 +45,7 @@ setup(
     include_package_data=True,
     python_requires=">=3.8",
     install_requires=[
-        "ameva-runtime>=2.0.0",
+        "amv-runtime>=2.9.0",
     ],
     entry_points={
         "console_scripts": [
