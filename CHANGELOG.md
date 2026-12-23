@@ -1,3 +1,17 @@
+# v3.0.3 on npm (2026-12-23) — the Node package loads and installs its engine again
+
+### Fixed
+- `require('amv-diffusion')` failed with "Cannot find module './npm/index.js'" in the npm packages 2.1.0 and 3.0.0, because the file was not part of them.
+- `provisionEngine()` and `generate({ autoProvision: true })` could not install the CPU engine: the archive was unpacked into another folder than the one that was searched, and the engine was started without the folder of its libraries.
+- The engine files were missing from the latest GitHub release. They are attached to v3.0.0 again.
+
+### Changed
+- Engine files are downloaded by `bin/fetch-engine.js` (HTTPS only, without curl) from a fixed release and are used only when their SHA-256 matches the tested file. With a release chosen through `TERMUX_DIFFUSION_RELEASE_BASE` or `TERMUX_DIFFUSION_RELEASE_TAG` the hash is printed instead.
+- The new engine is started once before it replaces an installed one, and a failed installation reports its cause.
+- Type declaration: `provisionEngine()` returns the path of the executable (it was declared as `Promise<boolean>`).
+
+---
+
 # v3.0.0 (2026-11-04) — Python import name follows the amv-diffusion package name
 
 ### Changed

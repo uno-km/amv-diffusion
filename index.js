@@ -1016,6 +1016,86 @@ function exportToAndroidGallery(sourcePath, destinationName) {
   }
 }
 
+// Release tag and SHA-256 of the CPU engine files that this package version was tested with.
+const ENGINE_RELEASE = 'v3.0.0';
+const ENGINE_FILES = {
+  'sd-cli-cpu-android-arm64.tar.gz': '40efc24a5be9a8fba1e6e94e23845483726d7386aca7ed98d787ae1534fbeea3',
+  'libomp-android-arm64.so': '1e542457489e1355838573a303cb186ebd70c724fbddac0c739fa9a42e13fe75'
+};
+
+function engineFileSources(name) {
+  const releases = 'https://github.com/uno-km/amv-diffusion/releases';
+  const base = process.env.TERMUX_DIFFUSION_RELEASE_BASE || process.env.AMEVA_RELEASE_BASE;
+  const tag = process.env.TERMUX_DIFFUSION_RELEASE_TAG;
+  // A release chosen through the environment may hold other files than the tested ones, so there is no hash to compare with.
+  if (base) return [{ url: `${base.replace(/\/+$/, '')}/${name}`, sha256: '-' }];
+  if (tag) return [{ url: `${releases}/download/${tag.replace(/^v?/, 'v')}/${name}`, sha256: '-' }];
+  return [`${releases}/download/${ENGINE_RELEASE}/${name}`, `${releases}/latest/download/${name}`]
+    .map((url) => ({ url, sha256: ENGINE_FILES[name] }));
+}
+
+function fetchEngineFile(name, destination) {
+  const problems = [];
+  for (const { url, sha256 } of engineFileSources(name)) {
+    console.log(`[amv-diffusion] Downloading ${url}`);
+    const res = spawnSync(process.execPath, [path.join(__dirname, 'bin', 'fetch-engine.js'), url, destination, sha256], { encoding: 'utf8', timeout: 900000 });
+    if (res.status === 0) {
+      console.log(`[amv-diffusion] SHA-256 ${sha256 === '-' ? `of the release you chose: ${res.stdout.trim()} (not compared)` : 'matches the tested file.'}`);
+      return;
+    }
+    problems.push(`${url}: ${(res.stderr || (res.error && res.error.message) || `exit ${res.status}`).trim()}`);
+  }
+  throw new Error(problems.join('\n'));
+}
+
+// Library folders for the CPU engine: it needs Termux's libc++_shared.so and the libomp.so next to it.
+// The Vulkan and OpenCL engines must not see Termux's folder (see get_clean_execution_env in amv_diffusion/platform.py).
+function cpuEngineEnv(baseEnv, ownLibDir) {
+  const system = ['/system/', '/vendor/', '/apex/', '/system_ext/', '/odm/', '/product/'];
+  const current = (baseEnv.LD_LIBRARY_PATH || '').split(':').filter((dir) => dir && !system.some((prefix) => dir.startsWith(prefix)));
+  const dirs = [path.join(baseEnv.PREFIX || '/data/data/com.termux/files/usr', 'lib'), ownLibDir, ...current].filter((dir) => fs.existsSync(dir));
+  return Object.assign({}, baseEnv, { LD_LIBRARY_PATH: [...new Set(dirs)].join(':') });
+}
+
+function installPrebuiltEngine(cacheRoot) {
+  const binDir = path.join(cacheRoot, 'bin');
+  const libDir = path.join(cacheRoot, 'lib');
+  fs.mkdirSync(binDir, { recursive: true });
+  fs.mkdirSync(libDir, { recursive: true });
+  const staging = fs.mkdtempSync(path.join(cacheRoot, '.engine-'));
+  try {
+    const archive = path.join(staging, 'engine.tar.gz');
+    fetchEngineFile('sd-cli-cpu-android-arm64.tar.gz', archive);
+    fetchEngineFile('libomp-android-arm64.so', path.join(staging, 'libomp.so'));
+    const tar = spawnSync('tar', ['-xzf', archive, '-C', staging], { encoding: 'utf8' });
+    if (tar.status !== 0) throw new Error(`tar could not unpack the engine: ${(tar.stderr || (tar.error && tar.error.message) || '').trim()}`);
+    const unpacked = [path.join(staging, 'bin', 'sd-cli-cpu'), path.join(staging, 'sd-cli-cpu')].find((file) => fs.existsSync(file));
+    if (!unpacked) throw new Error('the engine archive does not contain sd-cli-cpu');
+    fs.chmodSync(unpacked, 0o755);
+
+    // Start it once before it replaces anything.
+    const check = spawnSync(unpacked, ['--version'], { encoding: 'utf8', env: cpuEngineEnv(process.env, staging), timeout: 30000 });
+    if (check.status !== 0) throw new Error(`the engine does not start on this device: ${(check.stderr || (check.error && check.error.message) || `exit ${check.status}`).trim()}`);
+
+    atomicReplaceFileSync(path.join(staging, 'libomp.so'), path.join(libDir, 'libomp.so'));
+    atomicReplaceFileSync(unpacked, path.join(binDir, 'sd-cli-cpu'));
+    const active = path.join(binDir, 'sd-cli');
+    const link = path.join(staging, 'sd-cli');
+    try {
+      fs.symlinkSync('sd-cli-cpu', link);
+      fs.renameSync(link, active);
+    } catch (err) {
+      console.warn(`[amv-diffusion] No symbolic link possible (${err.message}); copying the engine instead.`);
+      fs.copyFileSync(path.join(binDir, 'sd-cli-cpu'), active);
+      fs.chmodSync(active, 0o755);
+    }
+    console.log(`[amv-diffusion] CPU engine installed: ${active} (${check.stdout.trim().split('\n')[0]})`);
+    return active;
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
+  }
+}
+
 function provisionEngine(optionsOrForce = false) {
   const isObj = typeof optionsOrForce === 'object' && optionsOrForce !== null;
   const force = isObj ? Boolean(optionsOrForce.force) : Boolean(optionsOrForce);
@@ -1024,114 +1104,25 @@ function provisionEngine(optionsOrForce = false) {
   const existing = locateSdCli();
   if (existing && !force) return existing;
 
-  console.log('[Start] [amv-diffusion] Running automated provisioner for native Bionic C++ engine...');
+  const cacheRoot = path.join(os.homedir(), '.cache', 'termux-diffusion');
+  const binDir = path.join(cacheRoot, 'bin');
+  fs.mkdirSync(binDir, { recursive: true });
 
-  const binDir = path.join(os.homedir(), '.cache', 'termux-diffusion', 'bin');
-  if (!fs.existsSync(binDir)) fs.mkdirSync(binDir, { recursive: true });
-
-  const prebuiltTarget = path.join(binDir, 'sd-cli');
-  const cpuBin = path.join(binDir, 'sd-cli-cpu');
-  const vulkanBin = path.join(binDir, 'sd-cli-vulkan');
-
-  // Fast-Track: Try prebuilt ARM64 Bionic engine stream extractor first
-  const isTermuxOrAndroid = isAndroidTermux() || process.platform === 'android' || (isArm64() && fs.existsSync('/data/data/com.termux'));
-  if (isTermuxOrAndroid || process.env.TERMUX_DIFFUSION_FORCE_PREBUILT) {
-    console.log('[Fast-Track] Attempting prebuilt CPU baseline binary extraction from GitHub Releases...');
-    let pkgVer = '';
+  let downloadProblem = 'No prebuilt engine exists for this system (Android arm64 only).';
+  if (isAndroidTermux() || process.platform === 'android' || process.env.TERMUX_DIFFUSION_FORCE_PREBUILT) {
     try {
-      pkgVer = require('./package.json').version;
-    } catch (_) {}
-
-    const candidateUrls = [
-      process.env.TERMUX_DIFFUSION_RELEASE_BASE ? `${process.env.TERMUX_DIFFUSION_RELEASE_BASE.replace(/\/+$/, '')}/sd-cli-cpu-android-arm64.tar.gz` : null,
-      process.env.TERMUX_DIFFUSION_RELEASE_TAG ? `https://github.com/uno-km/amv-diffusion/releases/download/${process.env.TERMUX_DIFFUSION_RELEASE_TAG.replace(/^v?/, 'v')}/sd-cli-cpu-android-arm64.tar.gz` : null,
-      'https://github.com/uno-km/amv-diffusion/releases/latest/download/sd-cli-cpu-android-arm64.tar.gz',
-      pkgVer ? `https://github.com/uno-km/amv-diffusion/releases/download/v${pkgVer}/sd-cli-cpu-android-arm64.tar.gz` : null,
-      process.env.AMEVA_RELEASE_BASE ? `${process.env.AMEVA_RELEASE_BASE.replace(/\/+$/, '')}/sd-cli-cpu-android-arm64.tar.gz` : null
-    ].filter(Boolean);
-
-    for (const url of candidateUrls) {
-      try {
-        console.log(`[Fast-Track] Fetching stream: ${url} ...`);
-        const tarTemp = path.join(binDir, `sd-cli-prebuilt.${process.pid}.tar.gz`);
-        const curlRes = spawnSync('curl', ['-sL', '--fail', '--connect-timeout', '15', '--max-time', '180', '-o', tarTemp, url], { stdio: 'inherit' });
-        if (curlRes.status === 0 && fs.existsSync(tarTemp) && fs.statSync(tarTemp).size > 100000) {
-          const tarRes = spawnSync('tar', ['-xzf', tarTemp, '-C', binDir], { stdio: 'inherit' });
-          try { fs.unlinkSync(tarTemp); } catch (_) {}
-
-          if (tarRes.status === 0) {
-            let foundBin = null;
-            if (fs.existsSync(cpuBin)) {
-              foundBin = cpuBin;
-            } else if (fs.existsSync(vulkanBin)) {
-              foundBin = vulkanBin;
-            } else if (fs.existsSync(prebuiltTarget)) {
-              foundBin = prebuiltTarget;
-            }
-
-            if (foundBin) {
-              try { fs.chmodSync(foundBin, 0o755); } catch (_) {}
-              if (foundBin !== prebuiltTarget) {
-                try {
-                  if (fs.existsSync(prebuiltTarget)) fs.unlinkSync(prebuiltTarget);
-                  fs.copyFileSync(foundBin, prebuiltTarget);
-                  fs.chmodSync(prebuiltTarget, 0o755);
-                } catch (_) {}
-              }
-
-              // Deploy companion libraries (libomp.so, libegl_shim.so)
-              const libDir = path.join(os.homedir(), '.cache', 'termux-diffusion', 'lib');
-              if (!fs.existsSync(libDir)) fs.mkdirSync(libDir, { recursive: true });
-              const ompDest = path.join(libDir, 'libomp.so');
-              if (!fs.existsSync(ompDest) || fs.statSync(ompDest).size < 100000) {
-                const ompUrls = [
-                  process.env.TERMUX_DIFFUSION_RELEASE_BASE ? `${process.env.TERMUX_DIFFUSION_RELEASE_BASE.replace(/\/+$/, '')}/libomp-android-arm64.so` : null,
-                  process.env.TERMUX_DIFFUSION_RELEASE_TAG ? `https://github.com/uno-km/amv-diffusion/releases/download/${process.env.TERMUX_DIFFUSION_RELEASE_TAG.replace(/^v?/, 'v')}/libomp-android-arm64.so` : null,
-                  'https://github.com/uno-km/amv-diffusion/releases/latest/download/libomp-android-arm64.so',
-                  pkgVer ? `https://github.com/uno-km/amv-diffusion/releases/download/v${pkgVer}/libomp-android-arm64.so` : null
-                ].filter(Boolean);
-                for (const oUrl of ompUrls) {
-                  try {
-                    const cRes = spawnSync('curl', ['-sL', '--fail', '--connect-timeout', '10', '-o', ompDest, oUrl], { stdio: 'inherit' });
-                    if (cRes.status === 0 && fs.existsSync(ompDest) && fs.statSync(ompDest).size > 100000) {
-                      fs.chmodSync(ompDest, 0o755);
-                      break;
-                    }
-                  } catch (_) {}
-                }
-              }
-              for (const shlib of ['libomp.so', 'libegl_shim.so']) {
-                const srcLib = path.join(binDir, shlib);
-                if (fs.existsSync(srcLib)) {
-                  try {
-                    fs.copyFileSync(srcLib, path.join(libDir, shlib));
-                    const localLib = path.join(os.homedir(), '.local', 'lib');
-                    if (!fs.existsSync(localLib)) fs.mkdirSync(localLib, { recursive: true });
-                    fs.copyFileSync(srcLib, path.join(localLib, shlib));
-                  } catch (_) {}
-                }
-              }
-
-              console.log(`[Fast-Track] [Done] Prebuilt engine verified and deployed successfully at: ${prebuiltTarget}`);
-              return prebuiltTarget;
-            }
-          }
-        }
-        if (fs.existsSync(tarTemp)) {
-          try { fs.unlinkSync(tarTemp); } catch (_) {}
-        }
-      } catch (err) {
-        console.warn(`[Fast-Track] Prebuilt candidate fetch error: ${err.message}`);
-      }
+      return installPrebuiltEngine(cacheRoot);
+    } catch (err) {
+      downloadProblem = err.message;
+      console.warn(`[amv-diffusion] The prebuilt engine could not be installed:\n${err.message}`);
     }
-    console.log('[Fast-Track] Prebuilt engine unavailable or download failed.');
   }
 
   // COMPILATION GATE: Never compile automatically without explicit user opt-in (Zero Silent Fallback)
   if (process.env.TERMUX_DIFFUSION_ALLOW_SOURCE_BUILD !== '1') {
     throw new Error(
       "E_PREBUILT_UNAVAILABLE: Precompiled native CPU engine (sd-cli-cpu) is not installed.\n" +
-      "No precompiled binary was found locally and automated acquisition from GitHub Releases failed.\n" +
+      "Cause: " + downloadProblem + "\n" +
       "On-device compilation is disabled by default to prevent thermal throttling, excessive battery drain, and memory exhaustion.\n\n" +
       "--> ACTION REQUIRED:\n" +
       "1. Ensure internet access to GitHub and run: 'npx amv-diffusion install'\n" +
@@ -1676,7 +1667,9 @@ function generate(options) {
     }
   }
 
-  const env = Object.assign({}, process.env);
+  const env = effectiveDevice === 'cpu'
+    ? cpuEngineEnv(process.env, path.join(os.homedir(), '.cache', 'termux-diffusion', 'lib'))
+    : Object.assign({}, process.env);
     if (effectiveDevice === 'vulkan' || effectiveDevice === 'gpu') {
       const shimPath = resolveShimPath();
       if (shimPath) {

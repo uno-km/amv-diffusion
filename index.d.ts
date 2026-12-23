@@ -221,7 +221,14 @@ export function getOptimalThreadCount(): number;
 export function getDefaultNegativePrompt(): string | null;
 export function setDefaultNegativePrompt(prompt?: string | null): void;
 export function getQualityGuardNegativePrompt(): string;
-export function provisionEngine(backend?: string): Promise<boolean>;
+export interface ProvisionEngineOptions {
+  /** Install again even if an engine is present. */
+  force?: boolean;
+  /** Compile jobs; used only when TERMUX_DIFFUSION_ALLOW_SOURCE_BUILD=1 allows a build from source. */
+  jobs?: number;
+}
+/** Installs the CPU engine and returns the path of its executable. Throws with the cause when that is not possible. */
+export function provisionEngine(options?: boolean | ProvisionEngineOptions): string;
 
 export interface WorkflowOptions {
   outputDir?: string;

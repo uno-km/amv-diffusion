@@ -10,6 +10,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { spawnSync } = require('child_process');
 
 const {
   generate,
@@ -207,6 +208,46 @@ async function runTests() {
   });
 
   // 13. Advanced Parameter Validation (Fail-fast for missing Img2Img / ControlNet files)
+  await it('every file that index.js loads is part of the npm package', () => {
+    const root = path.join(__dirname, '..');
+    const { files } = require('../package.json');
+    const source = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
+    const loaded = [...source.matchAll(/require\('\.\/([^']+)'\)/g)].map((m) => m[1]).filter((file) => file !== 'package.json');
+    assert(loaded.length > 0, 'no local file found; has the way of loading changed?');
+    for (const file of loaded.concat('bin/fetch-engine.js')) {
+      assert(fs.existsSync(path.join(root, file)), `${file} does not exist`);
+      assert(files.some((entry) => file === entry || file.startsWith(`${entry}/`)), `${file} is missing in "files" of package.json`);
+    }
+  });
+
+  await it('fetch-engine refuses an address without https and leaves no file behind', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'amv-diffusion-'));
+    try {
+      const target = path.join(dir, 'engine');
+      const res = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'fetch-engine.js'), 'http://127.0.0.1/engine', target, '-'], { encoding: 'utf8' });
+      assert.strictEqual(res.status, 1);
+      assert(res.stderr.includes('https'), res.stderr);
+      assert.deepStrictEqual(fs.readdirSync(dir), []);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  await it('provisionEngine reports the cause when no engine can be installed', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'amv-diffusion-'));
+    const script = "try { console.log('PATH ' + require(process.argv[1]).provisionEngine({ force: true })); } catch (err) { console.log(err.message); }";
+    // Port 9 on this machine: nothing answers there, so the download fails at once and without internet access.
+    const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home, TERMUX_DIFFUSION_FORCE_PREBUILT: '1', TERMUX_DIFFUSION_RELEASE_BASE: 'https://127.0.0.1:9', TERMUX_DIFFUSION_ALLOW_SOURCE_BUILD: '' });
+    try {
+      const res = spawnSync(process.execPath, ['-e', script, path.join(__dirname, '..', 'index.js')], { encoding: 'utf8', env, timeout: 60000 });
+      assert(res.stdout.includes('E_PREBUILT_UNAVAILABLE'), res.stdout + res.stderr);
+      assert(res.stdout.includes('https://127.0.0.1:9/sd-cli-cpu-android-arm64.tar.gz: '), res.stdout);
+      assert.deepStrictEqual(fs.readdirSync(path.join(home, '.cache', 'termux-diffusion')).sort(), ['bin', 'lib'], 'temporary folder left behind');
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   await it('generate fails fast when initImg or controlNet file is missing', async () => {
     let caughtInit = false;
     try {
