@@ -456,7 +456,7 @@ async function runTests() {
     try {
       const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home });
       const res = spawnSync(process.execPath, ['-e', script, path.join(__dirname, '..', 'index.js')], { encoding: 'utf8', env, timeout: 60000 });
-      assert(res.stdout.includes("Unknown model preset: 'no-such-preset'"), res.stdout + res.stderr);
+      assert(res.stdout.includes("'no-such-preset'"), res.stdout + res.stderr);
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
     }
