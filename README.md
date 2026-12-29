@@ -11,7 +11,7 @@
 [![License](https://img.shields.io/badge/License-Apache_2.0-004499.svg?style=flat-square)](https://github.com/uno-km/amv-diffusion)
 
 > **Official Support for Z-Image Turbo (6.0B DiT) & Pure Native On-Device Diffusion Acceleration for Android Termux & Samsung Galaxy.**  
-> *Zero PRoot. Zero Virtualization. 100% Native ARM64 Bionic libc, Khronos Vulkan 1.1+ GPU Shaders & NEON SIMD Vector Engine.*
+> *Runs in Termux without PRoot or a virtual machine: ARM64 programs for Android, on the GPU through Vulkan or on the CPU with NEON.*
 
 ---
 
@@ -77,7 +77,7 @@
 | **`--sampling-method`** | `euler` | 1st-order Ordinary Differential Equation (ODE) numerical solver |
 | **`--backend`** | `clip=cpu,diffusion=vulkan0,vae=cpu` | Allocates GPU VRAM strictly to DiT while offloading LLM/VAE to CPU |
 | **`--stream-layers`** | Enabled | Streams DiT layers over AXI bus into VRAM sequentially |
-| **`--max-vram`** | `vulkan0=1` (1.0 GB) | Guarantees Zero-LMK memory safety within Android OS limits |
+| **`--max-vram`** | `vulkan0=1` (1.0 GB) | Limits the GPU memory of the model to 1 GB, so that Android is less likely to end the program |
 | **`--diffusion-fa`** | Enabled | Tiled Flash Attention reduces attention memory complexity to $O(N)$ |
 | **`--params-backend`** | `diffusion=cpu` | Keeps weights in 8GB LPDDR5 system RAM to avoid VRAM exhaustion |
 | **`--vae-tiling`** | Enabled | Prevents memory allocation spikes during final latent reconstruction |
@@ -86,7 +86,7 @@
 * **Specular PBR Reflection**: Realistic light scattering from neon signboards on wet Seoul asphalt road surfaces.
 * **Geometric Armor Definition**: Razor-sharp boundary definition on the cybernetic tiger's composite metal armor plates.
 * **Micro-Texture Integrity**: Individual whiskers and fur textures cleanly separated from background high-frequency noise.
-* **Zero-Crash Stability**: 100% completion achieved with zero Out-of-Memory (LMK) aborts and zero thermal throttling termination.
+* **Stability**: The documented runs on the Galaxy S21 finished; Android did not end them for lack of memory or heat.
 
 ### 🔬 Academic Research & Lab Milestone Report
 * **Full Technical Research Report**: [Galaxy S21 Z-Image Turbo Vulkan Research Report](docs/research/s21_z_image_turbo_vulkan_research_report.md)
@@ -96,7 +96,7 @@
 
 ## 💻 3-Channel Practical User Manual: CLI, PIP, NPM
 
-`amv-diffusion` delivers 100% feature parity across **Terminal CLI**, **Python SDK (PyPI)**, and **Node.js SDK (NPM)**.
+`amv-diffusion` can be used from the **terminal**, from **Python (PyPI)** and from **Node.js (npm)**. All three use the same engine and models. The access control, records and connectors of the web server belong to the Python package.
 
 ### 1. Installation
 
