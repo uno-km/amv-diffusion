@@ -109,7 +109,9 @@ def test_gguf_validation_and_cached_models_lifecycle(temp_cache):
     assert len(list_cached_models(temp_cache)) == 0
 
 
-def test_get_device_model_catalog(temp_cache):
+def test_get_device_model_catalog(temp_cache, monkeypatch, tmp_path):
+    # The catalogue also reads the model folder in the home directory: not the one of the person who runs the tests.
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "empty-home")
     # Setup simulated models
     (temp_cache / "realistic.gguf").write_bytes(b"GGUF_TEST_1")
     (temp_cache / "taef1.safetensors").write_bytes(b"VAE_TEST_1")
