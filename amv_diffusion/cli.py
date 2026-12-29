@@ -85,6 +85,8 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
         prog="amv-diffusion",
         description="Production On-Device AI Image Generation for Android Termux & Samsung Galaxy."
     )
+    from . import __version__
+    parser.add_argument("-v", "--version", action="version", version=f"amv-diffusion {__version__}")
     subparsers = parser.add_subparsers(dest="command", help="Available subcommands")
 
     # generate command

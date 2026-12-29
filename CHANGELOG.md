@@ -5,6 +5,7 @@
 
 ### Fixed
 - The built-in workflows ask for the schedule "normal", which the engine calls `discrete`: they ran with a warning. The web page no longer offers schedules that the engine does not have (`turbo`, `linear`, `ddim_uniform`).
+- `amv-diffusion --version` prints the version.
 - `generate --help` no longer lists `--checkpoint-latent`, `--resume-latent`, `--temporal-chunking`, `--tile-size` and `--temp-tile`. The engine has none of them, so each one ended in an error.
 - `instance start` of the component protocol says that there is no resident worker. It ended in a ValueError after it had noted the worker as running. `component doctor-lite` reports a missing engine; it always said that one was present.
 - The engine ends together with the program that started it: after Ctrl+C or a termination of the command line, the web server or a Node program it ran on for minutes and kept the memory.

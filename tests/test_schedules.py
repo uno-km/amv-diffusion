@@ -1,4 +1,4 @@
-"""Every schedule that a built-in workflow or the web page names is one that the engine knows."""
+"""The command line and the built-in workflows name only what the engine knows."""
 
 import json
 import re
@@ -44,3 +44,12 @@ def test_help_lists_no_option_that_the_engine_lacks(capsys):
     text = capsys.readouterr().out
     for option in ("--checkpoint-latent", "--resume-latent", "--temporal-chunking", "--tile-size", "--temp-tile"):
         assert option not in text
+
+
+def test_version_option(capsys):
+    from amv_diffusion import __version__
+
+    with pytest.raises(SystemExit) as end:
+        main(["--version"])
+    assert end.value.code == 0
+    assert capsys.readouterr().out.strip() == f"amv-diffusion {__version__}"
