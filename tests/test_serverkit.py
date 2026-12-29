@@ -352,3 +352,15 @@ def test_many_clients_at_once(serve, tmp_path):
     [t.join(30) for t in threads]
     assert codes == [200] * 200
     assert len(records(tmp_path / "logs", 200)) == 200
+
+
+def test_deep_nesting_does_not_end_the_process(serve, tmp_path):
+    class Deep(kit_module.JsonHandler):
+        def post(self, path, data):
+            self.send({"ok": True})
+
+    kit = serve(handler=Deep, log_content="on")
+    for body in (b"[" * 200000, b'{"a":' * 200000):
+        assert ask(kit, "POST", "/", body)[0] == 400
+    assert ask(kit, "POST", "/", b'{"prompt": "x"}')[0] == 200
+    assert len(records(tmp_path / "logs", 3)) == 3

@@ -945,10 +945,22 @@ class _KitMixin:
 
 # ----------------------------------------------------------------------------------------------- server
 
-class KitHTTPServer(ThreadingHTTPServer):
+class ThreadingServer(ThreadingHTTPServer):
+    """A thread for every connection.
+
+    Android gives a thread 1 MB of stack, and Python 3.14 does not notice that: input with deep nesting ended the whole
+    process instead of raising a RecursionError. The threads get 8 MB, as on Linux.
+    """
+
     request_queue_size = 128  # the default of 5 drops connections when many clients come at once
     daemon_threads = True
 
+    def __init__(self, *args, **kwargs):
+        threading.stack_size(8 * 1024 * 1024)
+        super().__init__(*args, **kwargs)
+
+
+class KitHTTPServer(ThreadingServer):
     def __init__(self, address, handler):
         if ":" in address[0]:
             self.address_family = socket.AF_INET6

@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, unquote, urlparse
 
-from ._serverkit import ServerKit, ServerOptions
+from ._serverkit import ServerKit, ServerOptions, ThreadingServer
 from ._version import __version__
 from .core import generate, get_galaxy_gallery_dir, ProgressInfo
 from .hub import list_presets, list_cached_models, get_device_model_catalog
@@ -3408,11 +3408,6 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
         self.wfile.write(html.encode("utf-8"))
 
 
-class _WebServer(ThreadingHTTPServer):
-    request_queue_size = 128  # the default of 5 drops connections when many clients come at once
-    daemon_threads = True
-
-
 class DiffusionWebServer:
     """Production daemon wrapper for Termux Diffusion AmfyUI Mobile Server."""
 
@@ -3438,7 +3433,7 @@ class DiffusionWebServer:
                 pass
 
         ThreadingHTTPServer.allow_reuse_address = True
-        self.server = _WebServer((self.host, self.port), self.kit.attach(DiffusionWebHandler) if self.kit else DiffusionWebHandler)
+        self.server = ThreadingServer((self.host, self.port), self.kit.attach(DiffusionWebHandler) if self.kit else DiffusionWebHandler)
         actual_port = self.server.server_port
         if self.kit:
             self.kit.start(self.host, actual_port)
