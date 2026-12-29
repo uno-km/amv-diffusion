@@ -995,7 +995,7 @@ def _refuse_unknown_options(sd_cli: Path, flags: List[str], backend: str) -> Non
             close = difflib.get_close_matches(flag, names, n=1)
             raise ValueError(
                 f"Unknown option '{flag}'" + (f", did you mean '{close[0]}'?" if close else ".")
-                + " Nothing was downloaded or run."
+                + " No model was downloaded and nothing was run."
             )
 
 
