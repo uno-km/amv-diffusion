@@ -1,3 +1,10 @@
+# Unreleased
+
+### Fixed
+- The four built-in workflows (`amv-diffusion workflow`, web page) are part of the Python package. They were missing from the PyPI files, so the list was empty.
+
+---
+
 # v3.0.5 — errors, warnings and unknown values are reported as they are
 
 ### Fixed
