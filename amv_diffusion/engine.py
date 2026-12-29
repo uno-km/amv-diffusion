@@ -137,15 +137,27 @@ def get_binary_path(backend: str = "auto") -> Optional[Path]:
     ]
     for p in cpu_candidates:
         if p.is_file() and (os.access(p, os.X_OK) or os.name == "nt"):
-            return p.resolve()
+            engine = p.resolve()
+            if _is_gpu_engine(engine):
+                # amv-runtime links "sd-cli" to its Vulkan engine, which does not start in the CPU environment.
+                logger.info("%s is a GPU engine (%s); not used for the CPU.", p, engine.name)
+                continue
+            return engine
 
     # System PATH search for CPU binary
     for name in ("sd-cli", "sd-cli.exe", "sd", "sd.exe"):
         which_path = shutil.which(name)
         if which_path and (os.access(which_path, os.X_OK) or os.name == "nt"):
-            return Path(which_path).resolve()
+            engine = Path(which_path).resolve()
+            if not _is_gpu_engine(engine):
+                return engine
 
     return None
+
+
+def _is_gpu_engine(engine: Path) -> bool:
+    """Whether the (resolved) engine file is built for the GPU, by the names under which engines are installed."""
+    return engine.name.startswith(("sd-cli-vulkan", "sd-cli-opencl"))
 
 
 def locate_sd_cli(backend: Optional[str] = None) -> Optional[Path]:

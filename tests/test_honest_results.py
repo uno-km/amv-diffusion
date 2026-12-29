@@ -534,3 +534,27 @@ def test_scripts_have_unix_line_endings():
 def test_git_checks_out_unix_line_endings_on_windows():
     rules = (ROOT / ".gitattributes").read_text(encoding="utf-8").split("\n")
     assert "* text=auto eol=lf" in rules
+
+
+def test_cpu_request_does_not_use_a_link_to_the_vulkan_engine(monkeypatch, tmp_path):
+    """amv-runtime links bin/sd-cli to its Vulkan engine; seen on a Galaxy S21, where it did not start."""
+    from amv_diffusion import engine
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    vulkan = tmp_path / "sd-cli-vulkan"
+    vulkan.write_text("")
+    vulkan.chmod(0o755)
+    try:
+        (bin_dir / "sd-cli").symlink_to(vulkan)
+    except OSError:
+        pytest.skip("this system does not allow symbolic links")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("PATH", str(bin_dir))
+    monkeypatch.setattr(engine, "TERMUX_PREFIX", str(tmp_path))
+    monkeypatch.setattr(engine, "get_engine_bin_dir", lambda: bin_dir)
+    assert engine.get_binary_path("cpu") is None
+    cpu = bin_dir / "sd-cli-cpu"
+    cpu.write_text("")
+    cpu.chmod(0o755)
+    assert engine.get_binary_path("cpu") == cpu.resolve()

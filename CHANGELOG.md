@@ -6,6 +6,7 @@
 - `strict_vulkan` was ignored when the CPU had been selected. This is an error now.
 - The error line of the engine is part of the exception and of the command line output, in Python and in Node. Before, only the end of the engine's help text was shown.
 - `pip install "amv-diffusion[gpu]"` did not install `amv-device-sdk`, so a GPU request still failed.
+- `--device cpu` used the Vulkan engine when only that one was installed (amv-runtime links `sd-cli` to it), which stopped with "CANNOT LINK EXECUTABLE". The CPU engine is installed instead.
 - `resolveDeviceBackend('opencl')` in Node failed with a ReferenceError.
 - Workflows: a value that is not a usable number was replaced by a default without a message. It is an error now that names the node, the field and the value. The values of `KSamplerAdvanced` are read from their own positions.
 - `detail_faces` reported success when no face detector was installed or the refinement had failed. The result has `faces_detailed` and `warnings`, which the command line, the web page and workflows also show.
@@ -22,7 +23,7 @@
 - The version is defined in one place for the web server, the component information and downloads; a test compares the package files.
 
 ### Known limits
-- This version was tested on a PC with a simulated engine. The engine files are unchanged.
+- Tested on a Galaxy S21 (test suite and images on the GPU). The engine files are unchanged.
 - Workflows still ignore some settings of the sampler nodes: `denoise`, `batch_size` above 1, and start and end step.
 - `--fast-vae` without a path prefers the decoder for FLUX and Z-Image models (`taef1`), also for Stable Diffusion 1.5. Give the path of a `taesd.safetensors` file for those models.
 
