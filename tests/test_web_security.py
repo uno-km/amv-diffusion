@@ -4,6 +4,8 @@
 import http.client
 import json
 import re
+import time
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -167,3 +169,14 @@ def test_unusable_bodies_get_an_answer(site, body, length, status):
     connection.request("POST", "/api/generate", body, {"Content-Length": length} if length else {})
     assert connection.getresponse().status == status
     connection.close()
+
+
+def test_a_refused_request_gets_its_answer_although_the_body_was_not_read(site):
+    """The body is large and arrives late, so without care the connection is reset before the answer."""
+    for _ in range(5):
+        with socket.create_connection(("127.0.0.1", site[0]), timeout=10) as client:
+            client.sendall(b"POST /api/generate HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: abc\r\n\r\n")
+            time.sleep(0.05)
+            client.sendall(b"x" * 300000)
+            time.sleep(0.05)
+            assert b" 400 " in client.recv(100)

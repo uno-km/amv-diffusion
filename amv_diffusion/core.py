@@ -962,7 +962,7 @@ def _other_names(
     return tuple(found)
 
 
-def _refuse_unknown_options(sd_cli: Path, flags: List[str]) -> None:
+def _refuse_unknown_options(sd_cli: Path, flags: List[str], backend: str) -> None:
     """End before gigabytes are downloaded when the engine does not know an option.
 
     The engine itself says which options it has. If it does not answer, nothing is refused here.
@@ -970,14 +970,20 @@ def _refuse_unknown_options(sd_cli: Path, flags: List[str]) -> None:
     flags = [str(flag).split("=", 1)[0] for flag in flags if re.match(r"--[A-Za-z]", str(flag))]
     if not flags or not Path(sd_cli).is_file():
         return
+    from .platform import get_clean_execution_env
+
     try:
-        answer = subprocess.run([str(sd_cli), "--help"], capture_output=True, text=True, errors="replace", timeout=15)
+        answer = subprocess.run(
+            [str(sd_cli), "--help"], capture_output=True, text=True, errors="replace", timeout=15,
+            env=get_clean_execution_env(backend=backend),  # the CPU engine does not start without its libraries
+        )
     except (OSError, subprocess.TimeoutExpired) as exc:
         logger.warning("The options of '%s' could not be read: %s", sd_cli, exc)
         return
     known = set(re.findall(r"--[A-Za-z][\w-]*", answer.stdout + answer.stderr))
     if "--prompt" not in known:
-        logger.warning("The options of '%s' could not be read (exit code %s).", sd_cli, answer.returncode)
+        logger.warning("The options of '%s' could not be read (exit code %s): %s", sd_cli, answer.returncode,
+                       (answer.stderr or answer.stdout).strip()[:300])
         return
     for flag in flags:
         if flag not in known:
@@ -1340,7 +1346,8 @@ def generate(
 
 
 
-    _refuse_unknown_options(sd_cli, ClusterOptionForwarder.normalize_forward_args(extra_kwargs, extra_args=extra_args))
+    _refuse_unknown_options(sd_cli, ClusterOptionForwarder.normalize_forward_args(extra_kwargs, extra_args=extra_args),
+                            backend=effective_device)
 
     # 2.1 Strict Vulkan / GPU Validation (Fail-Fast: No Silent CPU Fallback)
 

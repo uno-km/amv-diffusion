@@ -141,3 +141,20 @@ def test_the_command_line_reports_a_failed_or_stopped_download_in_one_line(capsy
     assert "no network" in capsys.readouterr().err
     with patch.object(cli, "download_model", side_effect=KeyboardInterrupt):
         assert cli.main(["download", "sdxs"]) == 130
+
+
+def test_the_engine_is_asked_in_the_environment_that_it_runs_in(tmp_path):
+    """The CPU engine needs libomp.so; without its library folder it answers "CANNOT LINK EXECUTABLE"."""
+    engine = tmp_path / "sd-cli"
+    engine.write_text("engine")
+    seen = []
+
+    def run(command, env=None, **options):
+        works = env and env.get("ENGINE_LIBRARIES") == "cpu"
+        seen.append(bool(works))
+        return subprocess.CompletedProcess(command, 0 if works else 1, HELP if works else "", "CANNOT LINK EXECUTABLE")
+
+    with patch("amv_diffusion.platform.get_clean_execution_env", side_effect=lambda backend: {"ENGINE_LIBRARIES": backend}), \
+         patch.object(core.subprocess, "run", side_effect=run), pytest.raises(ValueError, match="Unknown option"):
+        core._refuse_unknown_options(engine, ["--outputpath", "x.png"], "cpu")
+    assert seen == [True]

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import io
 import json
+import socket
 import logging
 import os
 import sys
@@ -425,6 +426,26 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
+    unread_body = False  # a request was refused before its body was read
+
+    def finish(self) -> None:
+        if self.unread_body:
+            self._let_the_client_read_the_answer()
+        super().finish()
+
+    def _let_the_client_read_the_answer(self) -> None:
+        """Closing with unread bytes resets the connection, and the client loses the answer (RFC 9112, 9.6)."""
+        end = time.monotonic() + 2.0
+        try:
+            self.wfile.flush()
+            self.connection.shutdown(socket.SHUT_WR)
+            while (left := end - time.monotonic()) > 0:
+                self.connection.settimeout(left)
+                if not self.connection.recv(65536):
+                    return
+        except OSError:  # the client is gone
+            return
+
     def do_OPTIONS(self) -> None:
         # No Access-Control headers: pages of other sites may not use this server.
         self.send_response(204)
@@ -483,6 +504,7 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
             self.send_error(HTTPStatus.NOT_FOUND, "Resource not found")
 
     def do_POST(self) -> None:
+        self.unread_body = True
         parsed = urlparse(self.path)
         path = parsed.path
 
@@ -503,6 +525,7 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
             return
 
         body_bytes = self.rfile.read(content_length) if content_length > 0 else b""
+        self.unread_body = False
 
         try:
             body = json.loads(body_bytes.decode("utf-8")) if body_bytes else {}
