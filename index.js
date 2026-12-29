@@ -20,9 +20,9 @@ const { version: PACKAGE_VERSION } = require('./package.json');
 
 const DEFAULT_PRESETS = {
   'z-image-turbo': {
-    repo_id: 'mradermacher/z_image_turbo-GGUF',
+    repo_id: 'leejet/Z-Image-Turbo-GGUF',
     filename: 'z_image_turbo-Q2_K.gguf',
-    alias: 'z_image_turbo-Q2_K.gguf',
+    alias: 'z_image_turbo.gguf',
     description: 'Z-Image Turbo 6B DiT (Q2_K) - Cutting-edge 4-8 step fast Diffusion Transformer',
     size_mb: 2410,
     default_steps: 8,
@@ -42,6 +42,20 @@ const DEFAULT_PRESETS = {
   },
   'turbo-6b': {
     alias: 'z-image-turbo'
+  },
+  taef1: {
+    repo_id: 'madebyollin/taef1',
+    filename: 'diffusion_pytorch_model.safetensors',
+    alias: 'taef1.safetensors',
+    description: 'Tiny AutoEncoder for FLUX.1 and Z-Image Turbo',
+    size_mb: 10
+  },
+  'z-image-vae': {
+    repo_id: 'Comfy-Org/z_image_turbo',
+    filename: 'split_files/vae/ae.safetensors',
+    alias: 'z_image_ae.safetensors',
+    description: 'FLUX / Z-Image VAE decoder',
+    size_mb: 320
   },
   realistic: {
     repo_id: 'second-state/Realistic_Vision_V6.0_B1-GGUF',
@@ -733,15 +747,26 @@ function listPresets() {
   return Object.assign({}, DEFAULT_PRESETS, customRegistry);
 }
 
+/** Name of the preset that is meant by a preset name, by another name of it ('z-image') or by its file name; else null. */
+function presetNameOf(name) {
+  const presets = listPresets();
+  if (presets[name]) {
+    const alias = presets[name].alias;
+    return !presets[name].repo_id && presets[alias] ? alias : name;
+  }
+  return Object.keys(presets).find((key) => presets[key].repo_id &&
+    (presets[key].alias === name || (String(name).endsWith('.gguf') && presets[key].filename === name))) || null;
+}
+
 function isModelCached(modelNameOrPath, cacheDir) {
   const targetDir = cacheDir ? path.resolve(cacheDir) : getCacheDir();
   if (fs.existsSync(path.resolve(modelNameOrPath))) return true;
   if (fs.existsSync(path.join(targetDir, modelNameOrPath))) return true;
 
-  const presets = listPresets();
-  if (presets[modelNameOrPath]) {
-    const alias = presets[modelNameOrPath].alias;
-    if (fs.existsSync(path.join(targetDir, alias))) return true;
+  const known = presetNameOf(modelNameOrPath);
+  if (known) {
+    const { alias, filename } = listPresets()[known];
+    if (fs.existsSync(path.join(targetDir, alias || filename))) return true;
   }
   return false;
 }
@@ -804,8 +829,9 @@ async function downloadModel(modelNameOrUrl, options = {}) {
   const presets = listPresets();
   let downloadUrl, targetFilename;
 
-  if (presets[modelNameOrUrl]) {
-    const info = presets[modelNameOrUrl];
+  const known = presetNameOf(modelNameOrUrl);
+  if (known) {
+    const info = presets[known];
     targetFilename = info.alias || info.filename;
     downloadUrl = `https://huggingface.co/${info.repo_id}/resolve/main/${info.filename}`;
   } else if (modelNameOrUrl.startsWith('http://') || modelNameOrUrl.startsWith('https://')) {
@@ -856,7 +882,8 @@ async function downloadModel(modelNameOrUrl, options = {}) {
 
       const req = https.get(currentUrl, { headers }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-          return fetchUrl(res.headers.location);
+          res.resume();
+          return fetchUrl(new URL(res.headers.location, currentUrl).href);
         }
         if (res.statusCode === 416) {
           if (fs.existsSync(tempPath)) {
@@ -868,7 +895,8 @@ async function downloadModel(modelNameOrUrl, options = {}) {
           }
           return fetchUrl(currentUrl);
         }
-        if ((res.statusCode === 429 || res.statusCode === 503)) {
+        if ((res.statusCode === 429 || res.statusCode === 503) && redirectCount <= 10) {
+          res.resume();
           console.warn(`[amv-diffusion] Notice: HTTP ${res.statusCode} Rate limited. Retrying in 2.0s...`);
           setTimeout(() => fetchUrl(currentUrl), 2000);
           return;
@@ -906,6 +934,9 @@ async function downloadModel(modelNameOrUrl, options = {}) {
         res.on('end', () => {
           fileStream.end(() => {
             process.stdout.write('\n');
+            if (totalBytes > 0 && downloadedBytes !== totalBytes) {
+              return reject(new Error(`The download of ${targetFilename} ended early: ${downloadedBytes} of ${totalBytes} bytes.`));
+            }
             atomicReplaceFileSync(tempPath, finalPath);
             console.log(`[OK] [amv-diffusion] Model downloaded & cached at: ${finalPath}`);
             resolve(finalPath);
@@ -922,6 +953,10 @@ async function downloadModel(modelNameOrUrl, options = {}) {
     }
 
     fetchUrl(downloadUrl);
+  }).catch((err) => {
+    // Its name belongs to this process: nobody could go on with it.
+    fs.rmSync(tempPath, { force: true });
+    throw err;
   });
 
   return finalPath;
@@ -932,12 +967,14 @@ async function resolveModelPath(modelNameOrPath, cacheDir) {
   if (fs.existsSync(path.resolve(modelNameOrPath))) return path.resolve(modelNameOrPath);
   if (fs.existsSync(path.join(targetDir, modelNameOrPath))) return path.join(targetDir, modelNameOrPath);
 
-  const presets = listPresets();
-  if (presets[modelNameOrPath]) {
-    const alias = presets[modelNameOrPath].alias;
-    const aliasPath = path.join(targetDir, alias);
-    if (fs.existsSync(aliasPath)) return aliasPath;
-    return await downloadModel(modelNameOrPath, { cacheDir: targetDir });
+  const known = presetNameOf(modelNameOrPath);
+  if (known) {
+    const { alias, filename } = listPresets()[known];
+    // The Python package may have kept a GGUF file under its own name.
+    for (const name of [alias, String(filename).endsWith('.gguf') ? filename : null]) {
+      if (name && fs.existsSync(path.join(targetDir, name))) return path.join(targetDir, name);
+    }
+    return await downloadModel(known, { cacheDir: targetDir });
   }
 
   if (modelNameOrPath.startsWith('http://') || modelNameOrPath.startsWith('https://') || modelNameOrPath.includes('/')) {
@@ -1248,7 +1285,9 @@ function resolveShimPath() {
 }
 
 function safeKillProcess(proc, timeoutMs = 2000) {
-  if (!proc || proc.killed || proc.exitCode !== null) return;
+  // `proc.killed` only says that a signal was sent; exitCode and signalCode say that it ended.
+  const ended = () => proc.exitCode !== null || proc.signalCode !== null;
+  if (!proc || ended()) return;
   const pid = proc.pid;
   if (!pid) return;
   console.warn(`[amv-diffusion] Initiating child process termination (PID: ${pid})...`);
@@ -1267,7 +1306,7 @@ function safeKillProcess(proc, timeoutMs = 2000) {
 
     // Step 2: Escalate to SIGKILL if still running
     const forceKillTimer = setTimeout(() => {
-      if (proc.exitCode === null && !proc.killed) {
+      if (!ended()) {
         console.warn(`[amv-diffusion] Child process (PID: ${pid}) did not exit within ${timeoutMs}ms, escalating to SIGKILL...`);
         try {
           if (process.platform !== 'win32') {
@@ -1381,7 +1420,9 @@ function generate(options) {
     try {
       const prompt = options.prompt;
       const sanitizedPrompt = String(prompt).replace(/\x00/g, '').replace(/\r\n/g, ' ').replace(/\n/g, ' ').trim();
-  const model = options.model || options.preset || 'realistic';
+  const requestedModel = options.model || options.preset || 'realistic';
+  // 'z-image' and 'turbo-6b' are other names of a preset.
+  const model = listPresets()[requestedModel] ? presetNameOf(requestedModel) : requestedModel;
   const rawDevice = options.device || 'cpu';
   const effectiveNegative = options.negativePrompt !== undefined
     ? options.negativePrompt
@@ -1525,7 +1566,19 @@ function generate(options) {
   const rawTaesd = options.taesd;
   let effectiveTaesdPath = null;
   if (rawTaesd && String(rawTaesd).trim()) {
-    effectiveTaesdPath = path.resolve(String(rawTaesd).trim());
+    const wanted = String(rawTaesd).trim();
+    if (rawTaesd === true || wanted === 'auto') {
+      // The decoder belongs to the model family: taef1 for FLUX and Z-Image, taesd for SD 1.x and 2.x.
+      const family = `${model} ${options.diffusionModel || options.diffusion_model || ''}`.toLowerCase();
+      const isFlux = /flux|z[-_]image|turbo-6b/.test(family);
+      if (!isFlux && !fs.existsSync(path.join(getCacheDir(), 'taesd.safetensors'))) {
+        throw new Error("[amv-diffusion] taesd 'auto': the fast decoder for this model family is not there (taesd.safetensors in " +
+          `${getCacheDir()}). Leave out taesd, or pass the path of the decoder that fits your model.`);
+      }
+      effectiveTaesdPath = await resolveModelPath(isFlux ? 'taef1.safetensors' : 'taesd.safetensors');
+    } else {
+      effectiveTaesdPath = path.resolve(wanted);
+    }
     if (!fs.existsSync(effectiveTaesdPath)) {
       throw new Error(`[amv-diffusion] TAESD model file does not exist: ${effectiveTaesdPath}`);
     }
@@ -1586,22 +1639,12 @@ function generate(options) {
   if (effectiveTaesdPath) {
     cmdArgs.push('--taesd', effectiveTaesdPath);
   } else if (presets[model] && presets[model].default_taesd && !vaeOpt) {
-    // If model preset has default_taesd and user didn't specify vae, try resolve taesd
-    try {
-      const autoTaesd = await resolveModelPath(presets[model].default_taesd);
-      if (fs.existsSync(autoTaesd)) {
-        cmdArgs.push('--taesd', autoTaesd);
-      }
-    } catch (_) {}
+    // Without a decoder the engine cannot make a picture: a failed download is an error here.
+    cmdArgs.push('--taesd', await resolveModelPath(presets[model].default_taesd));
   } else if (vaeOpt && String(vaeOpt).trim()) {
     cmdArgs.push('--vae', await resolveModelPath(String(vaeOpt).trim()));
   } else if (presets[model] && presets[model].default_vae) {
-    try {
-      const autoVae = await resolveModelPath(presets[model].default_vae);
-      if (fs.existsSync(autoVae)) {
-        cmdArgs.push('--vae', autoVae);
-      }
-    } catch (_) {}
+    cmdArgs.push('--vae', await resolveModelPath(presets[model].default_vae));
   }
 
   const vaeFormat = options.vaeFormat || options.vae_format || (presets[model] ? presets[model].default_vae_format : null);

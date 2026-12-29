@@ -832,20 +832,25 @@ def _resolve_taesd_path(taesd: Union[str, Path], flux_latents: bool) -> Path:
                 f"[amv-diffusion] TAESD fast VAE model file not found: '{taesd}'\n"
                 f"  -> Remedy: Check TAESD file path or omit --taesd to use standard built-in VAE."
             ) from exc
-    candidates = [
-        Path(get_default_cache_dir()) / "models" / "taef1.safetensors",
-        Path(os.environ.get("HOME", "/data/data/com.termux/files/home")) / ".cache" / "termux-diffusion" / "models" / "taef1.safetensors",
-        Path(get_default_cache_dir()) / "models" / "taesd.safetensors",
-    ]
+    # The decoder belongs to the model family: taef1 reads 16 channels (FLUX, Z-Image), taesd reads 4 (SD 1.x, 2.x).
+    models = Path(get_default_cache_dir()) / "models"
+    if flux_latents or name.lower() in ("taef1", "flux"):
+        candidates = [
+            models / "taef1.safetensors",
+            Path(os.environ.get("HOME", "/data/data/com.termux/files/home")) / ".cache" / "termux-diffusion" / "models" / "taef1.safetensors",
+        ]
+    else:
+        candidates = [models / "taesd.safetensors"]
     for candidate in candidates:
         if candidate.is_file():
             return candidate.resolve()
     if flux_latents or name.lower() in ("taef1", "flux"):
         return resolve_model_path("taef1")
     raise FileNotFoundError(
-        f"[amv-diffusion] Auto TAESD requested, but 'taef1.safetensors' was not found in cache.\n"
-        f"  -> Checked paths: {[str(p) for p in candidates]}\n"
-        f"  -> Remedy: Download taef1.safetensors or specify path via --taesd <path>."
+        f"[amv-diffusion] The fast decoder for this model family is not there: '{candidates[0]}'.\n"
+        f"  -> Remedy: leave out --taesd, or save the decoder that fits your model "
+        f"(for SD 1.x: madebyollin/taesd on Hugging Face) under this name or pass its path. "
+        f"taef1.safetensors is only for FLUX and Z-Image."
     )
 
 
@@ -1611,7 +1616,7 @@ def generate(
     effective_taesd_path = None
 
     if taesd is not None and str(taesd).strip():
-        effective_taesd_path = _resolve_taesd_path(taesd, flux_latents=bool(is_z_image))
+        effective_taesd_path = _resolve_taesd_path(taesd, flux_latents=bool(is_z_image) or "flux" in f"{model_str} {diffusion_model or ''}".lower())
 
     if effective_taesd_path is not None:
 

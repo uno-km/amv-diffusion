@@ -11,6 +11,10 @@
 - The Termux wake lock is left alone unless you ask for it: `generate --wake-lock`, `wake_lock=True`, or `wakeLock: true` in Node. Before, every image released the lock of the whole Termux app at the end, also one that the user had set, for example to keep ssh running. With the screen off, a long generation may pause without the lock.
 
 ### Fixed
+- Node.js: Z-Image could not be used at all. The address of the model answers "no access", `z-image` and `turbo-6b` asked for a file named "undefined", and a missing decoder was left out without a word. The files are the same as in Python now, and a failed download is an error.
+- Node.js: `taesd: "auto"`, as in the README, was taken for a file name. Redirects without a host name are followed, and a download that ends early is an error.
+- `--taesd auto` used the decoder of FLUX for SD 1.x and 2.x models too, whose images it cannot read. It takes the decoder that fits or says which one is missing.
+- Node.js: an engine that ignores the first signal to end is ended by force; it was taken for ended as soon as the signal was sent.
 - The built-in workflows ask for the schedule "normal", which the engine calls `discrete`: they ran with a warning. The web page no longer offers schedules that the engine does not have (`turbo`, `linear`, `ddim_uniform`).
 - `workflow run` without an engine is one message that names `amv-diffusion install`; it was a traceback with a command that does not exist (`doctor --install`).
 - `amv-diffusion --version` prints the version.

@@ -519,6 +519,57 @@ async function runTests() {
     }
   });
 
+  await it('Z-Image and its other names fetch every file the engine needs, with the decoder', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'amv-zimage-'));
+    const bin = path.join(home, '.cache', 'termux-diffusion', 'bin');
+    fs.mkdirSync(bin, { recursive: true });
+    fs.writeFileSync(path.join(bin, 'sd-cli'), 'test', { mode: 0o755 });
+    const sd = path.join(home, 'sd15.gguf');
+    fs.writeFileSync(sd, Buffer.concat([Buffer.from('GGUF'), Buffer.alloc(64)]));
+    const script = `
+      const cp = require('child_process'); const https = require('https'); const { PassThrough } = require('stream');
+      const seen = { urls: [], commands: [], errors: [] };
+      https.get = (url, options, answer) => {
+        const res = new PassThrough();
+        const moved = !url.includes('/api/');
+        if (moved) seen.urls.push(url);
+        // Hugging Face sends small files to an address without a host name.
+        Object.assign(res, moved ? { statusCode: 307, headers: { location: '/api/x' } } : { statusCode: 200, headers: { 'content-length': '68' } });
+        setImmediate(() => { answer(res); res.end(moved ? '' : Buffer.concat([Buffer.from('GGUF'), Buffer.alloc(64)])); });
+        return { on() { return this; } };
+      };
+      cp.spawn = (cmd, args) => { if (args && args.includes('--seed')) seen.commands.push(args); throw new Error('stop here'); };
+      const { generate, setCacheDir } = require(process.argv[1]);
+      (async () => {
+        const base = { prompt: 'x', output: process.argv[2] + '.png', device: 'cpu', wakeLock: false, lowRamGuard: false };
+        for (const [i, more] of [{ preset: 'z-image' }, { preset: 'z-image-turbo', taesd: 'auto' }, { model: process.argv[2], taesd: 'auto' }].entries()) {
+          setCacheDir(process.argv[2] + '-cache' + (i % 2));
+          try { await generate({ ...base, ...more }); } catch (err) { seen.errors.push(err.message); }
+        }
+        console.log('SEEN ' + JSON.stringify(seen));
+      })();`;
+    try {
+      const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home });
+      const res = spawnSync(process.execPath, ['-e', script, path.join(__dirname, '..', 'index.js'), sd], { encoding: 'utf8', env, timeout: 60000 });
+      const line = res.stdout.split('\n').find((l) => l.startsWith('SEEN '));
+      assert(line, res.stdout + res.stderr);
+      const seen = JSON.parse(line.slice(5));
+      const files = ['leejet/Z-Image-Turbo-GGUF', 'madebyollin/taef1', 'unsloth/Qwen3-4B-Instruct-2507-GGUF'];
+      for (const urls of [seen.urls.slice(0, 3), seen.urls.slice(3)]) {
+        assert.deepStrictEqual(urls.map((u) => u.split('/').slice(3, 5).join('/')).sort(), files, line);
+      }
+      assert.strictEqual(seen.commands.length, 2, line);
+      for (const args of seen.commands) {
+        assert(args[args.indexOf('--taesd') + 1].endsWith('taef1.safetensors'), line);
+        assert(args[args.indexOf('--diffusion-model') + 1].endsWith('z_image_turbo.gguf'), line);
+      }
+      // The small decoder of Z-Image does not fit SD 1.x, although it is in the cache now.
+      assert(seen.errors[2].includes('taesd.safetensors'), line);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   await it('The package version is taken from package.json only', () => {
     const source = fs.readFileSync(path.join(__dirname, '..', 'index.js'), 'utf8');
     assert.deepStrictEqual(source.match(/amv-diffusion[a-z-]*\/\d[\d.]*/g), null);

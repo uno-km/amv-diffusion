@@ -196,6 +196,18 @@ def test_cached_z_image_files_are_not_downloaded_again(run, empty_cache, tmp_pat
     assert "--taesd" in engine.commands[0]
 
 
+def test_the_small_decoder_of_flux_is_not_used_for_sd_models(empty_cache, tmp_path):
+    from amv_diffusion.core import _resolve_taesd_path
+    models = Path(hub.get_default_cache_dir()) / "models"
+    models.mkdir(parents=True, exist_ok=True)
+    (models / "taef1.safetensors").write_bytes(b"x")
+    assert _resolve_taesd_path("auto", flux_latents=True).name == "taef1.safetensors"
+    with pytest.raises(FileNotFoundError, match="taesd.safetensors"):
+        _resolve_taesd_path("auto", flux_latents=False)
+    (models / "taesd.safetensors").write_bytes(b"x")
+    assert _resolve_taesd_path("auto", flux_latents=False).name == "taesd.safetensors"
+
+
 def test_unknown_file_names_are_still_an_error(empty_cache):
     for name in ("my-model.gguf", "diffusion_pytorch_model.safetensors"):
         with pytest.raises(ModelNotFoundError):
