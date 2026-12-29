@@ -155,6 +155,7 @@ export interface GenerateOptions {
   /** @deprecated No effect: there is no prompt cache. */
   noCache?: boolean;
   exportGallery?: boolean;
+  /** Hold the Termux wake lock during the generation and release it afterwards. Default: false. */
   wakeLock?: boolean;
   lowRamGuard?: boolean;
   safeMode?: boolean;

@@ -99,6 +99,7 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
     gen_parser.add_argument("-W", "--width", type=int, default=512, help="Image width (default: 512)")
     gen_parser.add_argument("-H", "--height", type=int, default=512, help="Image height (default: 512)")
     gen_parser.add_argument("-t", "--threads", type=int, default=None, help="CPU threads")
+    gen_parser.add_argument("--wake-lock", action="store_true", help="Hold the Termux wake lock while generating (for a screen that is off); it is released afterwards, also if you had set it")
     gen_parser.add_argument("--seed", type=int, default=-1, help="RNG seed (-1 for random, 0 to 4294967295)")
     gen_parser.add_argument("-o", "--output", type=str, default=None, help="Output file path")
     gen_parser.add_argument("--schedule", "--scheduler", dest="schedule", type=str, default=None, help="Noise schedule (flux, karras, exponential, ays, gits, discrete, etc.)")
@@ -292,6 +293,7 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
                 height=height,
                 threads=args.threads,
                 seed=args.seed,
+                wake_lock=args.wake_lock,
                 output=args.output,
                 sampling_method=sampler,
                 schedule=args.schedule,

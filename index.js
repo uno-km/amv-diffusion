@@ -1669,7 +1669,8 @@ function generate(options) {
   console.log(`[Render] [amv-diffusion] Rendering with '${model}' (${steps} steps, ${threads} threads, backend: ${effectiveDevice})...`);
   const startTime = Date.now();
 
-  if (isAndroidTermux()) {
+  // Only on request: Termux has one lock for the whole app, and releasing it would end a lock of the user.
+  if (options.wakeLock === true && isAndroidTermux()) {
     try {
       spawnSync('termux-wake-lock', [], { timeout: 1000 });
       wakeLockAcquired = true;

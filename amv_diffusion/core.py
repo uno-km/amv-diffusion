@@ -1005,7 +1005,7 @@ def generate(
 
     export_gallery: bool = True,
 
-    wake_lock: bool = True,
+    wake_lock: bool = False,
 
     low_ram_guard: bool = True,
 
@@ -1101,7 +1101,8 @@ def generate(
 
         export_gallery: Whether to copy image to Samsung Gallery and broadcast media scanner intent.
 
-        wake_lock: Whether to acquire Android CPU WakeLock during generation.
+        wake_lock: Hold the Termux wake lock during the generation, so that it goes on with the screen
+            off. It is released afterwards, also if you had set it yourself before.
 
         low_ram_guard: Whether to verify available memory before starting inference.
 

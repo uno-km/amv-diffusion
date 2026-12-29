@@ -925,11 +925,12 @@ def get_system_resource_metrics() -> Dict[str, Any]:
 
 
 class TermuxExecutionGuard:
-    """Execution context guard that manages Android partial wake locks and scheduling niceness.
+    """Execution context guard that manages scheduling niceness and, on request, the Termux wake lock.
 
-    Prevents CPU sleep / Doze throttling during model inference and restores state cleanly.
+    Termux has one wake lock for the whole app and no way to ask whether it is held. Releasing it
+    after a generation also ends a lock that the user has set, so it is only touched when asked for.
     """
-    def __init__(self, enable_wake_lock: bool = True, boost_priority: bool = True, safe_mode: bool = False):
+    def __init__(self, enable_wake_lock: bool = False, boost_priority: bool = True, safe_mode: bool = False):
         self.is_termux_env = is_termux() or os.path.exists("/data/data/com.termux")
         self.enable_wake_lock = enable_wake_lock
         self.boost_priority = boost_priority and not safe_mode
