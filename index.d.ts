@@ -260,4 +260,4 @@ export function runWorkflow(
 
 export function inspectWorkflow(workflowPath: string): Promise<WorkflowExecResult>;
 
-export function launchAmfyUI(options?: { port?: number; host?: string }): ChildProcess;
+export function launchAmfyUI(options?: { port?: number; host?: string; network?: boolean; apiKey?: string }): ChildProcess;

@@ -1938,14 +1938,6 @@ function generate(options) {
 });
 }
 
-/**
- * Launch the AmfyUI Mobile Studio & Web Daemon.
- *
- * @param {Object} [options={}] Server launch options
- * @param {number} [options.port=11553] Server listening port
- * @param {string} [options.host='0.0.0.0'] Host interface to bind
- * @returns {ChildProcess} Spawned process instance
- */
 /** Whether the engine really wrote an image: a full disk leaves an empty or cut-off file. */
 function isImageFile(file) {
   try {
@@ -1963,20 +1955,13 @@ function isImageFile(file) {
   }
 }
 
-function launchAmfyUI(options = {}) {
-  const port = options.port || 11553;
-  const host = options.host || '0.0.0.0';
-  const args = ['web', '-p', String(port), '-H', host];
-  return spawn('amv-diffusion', args, { stdio: 'inherit' });
-}
-
 const npmWorkflow = require('./npm/index.js');
 
 module.exports = {
   generate,
   runWorkflow: npmWorkflow.runWorkflow,
   inspectWorkflow: npmWorkflow.inspectWorkflow,
-  launchAmfyUI,
+  launchAmfyUI: npmWorkflow.launchAmfyUI,
   DiffusionJob,
   TermuxDiffusion,
   downloadModel,

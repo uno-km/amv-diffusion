@@ -170,13 +170,16 @@ async function inspectWorkflow(workflowPath) {
  *
  * @param {Object} [options={}] Server launch options
  * @param {number} [options.port=11553] Server listening port
- * @param {string} [options.host='0.0.0.0'] Host interface to bind
+ * @param {string} [options.host] Address to listen on (default: 127.0.0.1, this device only)
+ * @param {boolean} [options.network] true opens the server to other devices, false closes it (saved settings count without it)
+ * @param {string} [options.apiKey] Key that clients must send; 'auto' makes one
  * @returns {ChildProcess} Spawned process instance
  */
 function launchAmfyUI(options = {}) {
-  const port = options.port || 11553;
-  const host = options.host || '0.0.0.0';
-  const args = ['web', '-p', String(port), '-H', host];
+  const args = ['web', '-p', String(options.port || 11553)];
+  if (options.host) args.push('-H', options.host);
+  if (options.network !== undefined) args.push('--network', options.network ? 'on' : 'off');
+  if (options.apiKey) args.push(`--api-key=${options.apiKey}`);
   return spawn('amv-diffusion', args, { stdio: 'inherit' });
 }
 

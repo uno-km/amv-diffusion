@@ -326,6 +326,25 @@ async function runTests() {
     assert.strictEqual(typeof launchAmfyUI, 'function');
   });
 
+  await it('launchAmfyUI opens the server to other devices only on request', () => {
+    const childProcess = require('child_process');
+    const spawn = childProcess.spawn;
+    const calls = [];
+    const file = require.resolve('../npm/index.js');
+    const cached = require.cache[file];
+    childProcess.spawn = (program, args) => calls.push([program, ...args].join(' '));
+    try {
+      delete require.cache[file];
+      const { launchAmfyUI: launch } = require('../npm/index.js');
+      launch();
+      launch({ port: 9000, network: true, apiKey: 'auto' });
+    } finally {
+      childProcess.spawn = spawn;
+      require.cache[file] = cached;
+    }
+    assert.deepStrictEqual(calls, ['amv-diffusion web -p 11553', 'amv-diffusion web -p 9000 --network on --api-key=auto']);
+  });
+
   // 18. runWorkflow and inspectWorkflow fail-fast checks
   await it('runWorkflow and inspectWorkflow validate parameters and file existence', async () => {
     let caughtWfEmpty = false;
