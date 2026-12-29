@@ -8,6 +8,9 @@
 - The engine ends together with the program that started it: after Ctrl+C or a termination of the command line, the web server or a Node program it ran on for minutes and kept the memory.
 - An empty or unusable image file is an error. It was reported as a finished image.
 - Web server: requests with an unusable body or length get an error answer (the connection was closed without one), and 50 clients at once are answered. At the start it says that everyone on the network can use it.
+- The Python examples of the README work: `generate()` accepts `preset`, `sampler` and `output_path`, like the command line and the Node package. They were passed to the engine as unknown options, after the default model (1.6 GB) had been downloaded.
+- An option that the engine does not know is an error before anything is downloaded, with the closest known name.
+- Downloads: an error is one line instead of a traceback, Ctrl+C removes the partial file, and what a killed download left behind is removed by the next one and by `clear-cache`.
 - `timeout` works while the engine prints nothing. Before, a hanging engine blocked for ever.
 - The four built-in workflows (`amv-diffusion workflow`, web page) are part of the Python package. They were missing from the PyPI files, so the list was empty.
 

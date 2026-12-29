@@ -39,6 +39,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         sys.stderr.write(str(err))
         sys.stderr.flush()
         return ExitCode.RUNTIME_REQUIRED
+    except KeyboardInterrupt:
+        print("\nStopped.", file=sys.stderr)
+        return 130
 
 
 def _memory_warning(models: List[Optional[str]], safe_budget: float, swap_allowance: str) -> Optional[str]:
@@ -383,7 +386,11 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
         return 0
 
     elif args.command == "download":
-        download_model(args.model)
+        try:
+            download_model(args.model)
+        except TermuxDiffusionError as err:
+            print(f"[ERROR] [{err.code}]: {err}", file=sys.stderr)
+            return ExitCode.BUILD_ERROR
         return 0
 
     elif args.command == "clear-cache":

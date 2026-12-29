@@ -20,6 +20,7 @@ from typing import Any, Callable, Dict, List, Optional, Union
 
 from ._version import __version__
 from .exceptions import ModelDownloadError, ModelNotFoundError
+from .locking import InstallLock
 from .platform import get_default_cache_dir
 
 logger = logging.getLogger("amv_diffusion.hub")
@@ -462,6 +463,7 @@ def download_model(
         logger.info("Model '%s' already cached at: %s", model_name_or_url, final_path)
         return final_path
 
+    _remove_abandoned_parts(target_dir)
     temp_path = target_dir / f"{target_filename}.{os.getpid()}.part"
     logger.info("Downloading '%s' from %s -> %s", model_name_or_url, download_url, final_path)
     size = f", about {info['size_mb']} MB" if preset is not None and info.get("size_mb") else ""
@@ -470,20 +472,31 @@ def download_model(
     # Attempt download with streaming chunk writer and HTTP Range resume support
     try:
         _stream_download(download_url, temp_path, progress_callback)
-        os.replace(temp_path, final_path)
 
-        # Integrity Check
+        # Integrity check, before the file gets its final name
         if expected_sha256:
             print(f"[amv-diffusion] Verifying SHA256 integrity checksum...")
-            if not verify_file_sha256(final_path, expected_sha256):
-                final_path.unlink(missing_ok=True)
+            if not verify_file_sha256(temp_path, expected_sha256):
                 raise ModelDownloadError(f"SHA256 checksum mismatch for downloaded model '{target_filename}'")
+        os.replace(temp_path, final_path)
 
         print(f"[amv-diffusion] Successfully cached model at: {final_path}")
         return final_path
     except Exception as exc:
-        temp_path.unlink(missing_ok=True)
         raise ModelDownloadError(f"Failed downloading model '{model_name_or_url}' from {download_url}: {exc}") from exc
+    finally:  # also after Ctrl+C
+        temp_path.unlink(missing_ok=True)
+
+
+def _remove_abandoned_parts(target_dir: Path) -> int:
+    """Remove what a killed download left behind: "<file>.<pid>.part" of a program that no longer runs."""
+    removed = 0
+    for part in target_dir.glob("*.part"):
+        pid = part.name.split(".")[-2]
+        if pid.isdigit() and InstallLock(part)._is_pid_alive(int(pid)) is False:
+            part.unlink(missing_ok=True)
+            removed += 1
+    return removed
 
 
 def _stream_download(
@@ -618,6 +631,7 @@ def clear_cache(cache_dir: Optional[Union[str, Path]] = None, model_name: Option
         for item in target_dir.glob("*.gguf"):
             item.unlink()
             removed += 1
+        removed += _remove_abandoned_parts(target_dir)
 
     logger.info("Cleared %d cached model file(s) from %s", removed, target_dir)
     return removed

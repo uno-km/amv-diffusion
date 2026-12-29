@@ -7,6 +7,8 @@
 import asyncio
 
 import ctypes
+import difflib
+import inspect
 import json
 
 import logging
@@ -938,6 +940,56 @@ def resolve_vram_and_streaming_policy(
 
 
 
+def _other_names(
+    given: Dict[str, Any],
+    model: Any,
+    sampling_method: Optional[str],
+    output: Optional[Union[str, Path]],
+) -> Tuple[Any, Optional[str], Optional[Union[str, Path]]]:
+    """Take the names of the command line and of the Node.js package out of `given`: preset, sampler, output_path."""
+    found = []
+    for other, name, value, default in (
+        ("preset", "model", model, "realistic"),
+        ("sampler", "sampling_method", sampling_method, None),
+        ("output_path", "output", output, None),
+    ):
+        wanted = given.pop(other, None)
+        if wanted is not None:
+            if value != default and str(value) != str(wanted):
+                raise ValueError(f"{other}={wanted!r} and {name}={value!r} mean the same argument. Give one of them.")
+            value = wanted
+        found.append(value)
+    return tuple(found)
+
+
+def _refuse_unknown_options(sd_cli: Path, flags: List[str]) -> None:
+    """End before gigabytes are downloaded when the engine does not know an option.
+
+    The engine itself says which options it has. If it does not answer, nothing is refused here.
+    """
+    flags = [str(flag).split("=", 1)[0] for flag in flags if re.match(r"--[A-Za-z]", str(flag))]
+    if not flags or not Path(sd_cli).is_file():
+        return
+    try:
+        answer = subprocess.run([str(sd_cli), "--help"], capture_output=True, text=True, errors="replace", timeout=15)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        logger.warning("The options of '%s' could not be read: %s", sd_cli, exc)
+        return
+    known = set(re.findall(r"--[A-Za-z][\w-]*", answer.stdout + answer.stderr))
+    if "--prompt" not in known:
+        logger.warning("The options of '%s' could not be read (exit code %s).", sd_cli, answer.returncode)
+        return
+    for flag in flags:
+        if flag not in known:
+            names = sorted(known | {"--preset", "--sampler", "--output-path"}
+                           | {"--" + name.replace("_", "-") for name in inspect.signature(generate).parameters})
+            close = difflib.get_close_matches(flag, names, n=1)
+            raise ValueError(
+                f"Unknown option '{flag}'" + (f", did you mean '{close[0]}'?" if close else ".")
+                + " Nothing was downloaded or run."
+            )
+
+
 def generate(
 
     prompt: str,
@@ -1106,6 +1158,7 @@ def generate(
 
         output: Destination output filename or path.
 
+        preset, sampler, output_path: Other names of model, sampling_method and output.
         sampling_method: Sampler algorithm ('euler', 'euler_a', 'heun', 'dpm2', 'dpm++2s_a', 'dpm++2m', 'dpm++2mv2', 'ipndm', 'lcm').
 
         schedule: Noise schedule algorithm ('default', 'discrete', 'karras', 'exponential', 'ays', 'gits').
@@ -1159,6 +1212,7 @@ def generate(
 
     """
 
+    model, sampling_method, output = _other_names(extra_kwargs, model, sampling_method, output)
     call_args = dict(locals())  # Unchanged arguments for a second attempt on the CPU.
     call_args.update(call_args.pop("extra_kwargs"))
     warnings_found: List[str] = []
@@ -1285,6 +1339,8 @@ def generate(
             )
 
 
+
+    _refuse_unknown_options(sd_cli, ClusterOptionForwarder.normalize_forward_args(extra_kwargs, extra_args=extra_args))
 
     # 2.1 Strict Vulkan / GPU Validation (Fail-Fast: No Silent CPU Fallback)
 
