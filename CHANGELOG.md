@@ -4,6 +4,7 @@
 - The Termux wake lock is left alone unless you ask for it: `generate --wake-lock`, `wake_lock=True`, or `wakeLock: true` in Node. Before, every image released the lock of the whole Termux app at the end, also one that the user had set, for example to keep ssh running. With the screen off, a long generation may pause without the lock.
 
 ### Fixed
+- `instance start` of the component protocol says that there is no resident worker. It ended in a ValueError after it had noted the worker as running. `component doctor-lite` reports a missing engine; it always said that one was present.
 - The four built-in workflows (`amv-diffusion workflow`, web page) are part of the Python package. They were missing from the PyPI files, so the list was empty.
 
 ---
