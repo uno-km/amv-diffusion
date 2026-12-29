@@ -202,7 +202,7 @@ generate("speedy sports car", taesd="~/models/taesd.gguf")
 
 ## 🛡️ Error Handling, Boundary Clamping & Safety Rules
 
-`amv-diffusion` guarantees zero silent failures while actively preventing invalid configurations from crashing the underlying Bionic C++ engine:
+`amv-diffusion` reports failures while actively preventing invalid configurations from crashing the underlying Bionic C++ engine:
 
 | Error / Edge Case | Behavior & Safety Action |
 | :--- | :--- |
@@ -210,4 +210,4 @@ generate("speedy sports car", taesd="~/models/taesd.gguf")
 | **Out-of-Bounds `strength` (`< 0.0` or `> 1.0`)** | 🟡 **Auto-Clamping & Warning:** Automatically clamped to `0.0` or `1.0` with a descriptive warning log, allowing synthesis to proceed. |
 | **Invalid `clip_skip` (`< 1` or `> 2`)** | 🟡 **Auto-Clamping & Warning:** Automatically clamped to valid bounds (`1` or `2`). |
 | **Typo in `sampling_method` or `schedule`** | 🟡 **Graceful Default Fallback:** Warns the user and falls back to engine default (`euler_a` / `default`) without failing the batch. |
-| **Unset / `None` / Empty Arguments** | 🟢 **Zero Overhead:** Parameter flags are completely omitted from the C++ command line, preserving 100% native baseline performance. |
+| **Unset / `None` / Empty Arguments** | 🟢 **No extra parameters:** Parameter flags are completely omitted from the C++ command line, preserving the baseline performance. |

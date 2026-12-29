@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/License-Apache_2.0-004499.svg?style=flat-square)](https://github.com/uno-km/amv-diffusion)
 
 > **Official Z-Image Turbo (6.0B DiT) & Pure Native On-Device Diffusion Acceleration for Android Termux & Samsung Galaxy.**  
-> *Zero PRoot. Zero Virtualization. 100% Native ARM64 Bionic libc, Khronos Vulkan 1.1+ GPU Shaders & NEON SIMD Vector Engine.*
+> *No PRoot. No virtualization. Native ARM64 Bionic libc, Khronos Vulkan 1.1+ GPU Shaders & NEON SIMD Vector Engine.*
 
 ---
 
@@ -49,7 +49,7 @@
   * `vaeOnCpu: true` (Prevents GPU VRAM allocation collisions during decoding)
   * `taesd: "auto"` (Ultra-fast 10MB FLUX.1 latent decoder)
 * **Optical Realism**: Specular light scattering from neon signboards on wet Seoul asphalt road surfaces, razor-sharp cybernetic armor plates, and micro-texture whiskers cleanly isolated from background noise.
-* **Runtime Stability**: 100% completion achieved with zero Out-of-Memory (LMK) aborts and zero thermal throttling termination.
+* **Runtime Stability**: Test runs completed without Out-of-Memory (LMK) aborts or thermal throttling termination.
 
 ### 🔬 Academic Research & Lab Report Reference
 * **Full Technical Research Report**: [Galaxy S21 Z-Image Turbo Vulkan Research Report](https://github.com/uno-km/amv-diffusion/blob/main/docs/research/s21_z_image_turbo_vulkan_research_report.md)

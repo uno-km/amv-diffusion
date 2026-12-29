@@ -26,7 +26,7 @@
 
 ## 🚀 Major Breakthrough: 6.0B DiT (Z-Image Turbo) Sovereign Mobile Execution
 
-`amv-diffusion v1.8.0` officially achieves a world-class on-device AI milestone: **Native, unquantized context execution of 6.0 Billion Parameter Diffusion Transformers (DiT)** on commercial Android hardware (Samsung Galaxy S21 5G / ARM Mali-G78 MP14 GPU) without cloud dependencies.
+`amv-diffusion v1.8.0` supports **Native, unquantized context execution of 6.0 Billion Parameter Diffusion Transformers (DiT)** on commercial Android hardware (Samsung Galaxy S21 5G / ARM Mali-G78 MP14 GPU) without cloud dependencies.
 
 ### 🌟 Tri-Engine Asymmetric Pipeline Architecture
 ```
