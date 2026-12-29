@@ -1797,11 +1797,14 @@ function generate(options) {
     process.once('exit', onHostExit);
     // The engine has its own process group and would go on alone after Ctrl+C or a termination.
     const onSignal = (signal) => {
+      // A program with its own handler decides itself, for example to finish its work first.
+      if (process.listeners(signal).some((listener) => !listener.endsDiffusionEngine)) return;
       onHostExit();
       removeHostHandlers();
-      // Without another handler the signal ends this program as usual.
+      // Ours was the last handler: now the signal ends this program as usual.
       if (process.listenerCount(signal) === 0) process.kill(process.pid, signal);
     };
+    onSignal.endsDiffusionEngine = true;
     const hostSignals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
     for (const signal of hostSignals) process.on(signal, onSignal);
     const removeHostHandlers = () => {

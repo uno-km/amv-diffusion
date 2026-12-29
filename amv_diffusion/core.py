@@ -2138,6 +2138,7 @@ def generate(
 
         process = None
 
+        watchdog = None
         try:
 
             popen_kwargs = {
@@ -2156,6 +2157,17 @@ def generate(
 
 
             process = subprocess.Popen(cmd, **popen_kwargs)
+
+            # The output is read until the engine closes it, so a silent engine has to be ended from here.
+            timed_out = threading.Event()
+
+            def end_after_timeout() -> None:
+                timed_out.set()
+                _safe_kill_process(process)
+
+            watchdog = threading.Timer(timeout, end_after_timeout)
+            watchdog.daemon = True
+            watchdog.start()
 
             if _proc_holder is not None:
 
@@ -2482,7 +2494,9 @@ def generate(
 
 
 
-            process.wait(timeout=timeout)
+            process.wait()
+            if timed_out.is_set():
+                raise InferenceTimeoutError(f"Diffusion generation timed out after {timeout} seconds")
 
             all_critical_logs = init_logs + list(recent_logs)
 
@@ -2545,17 +2559,15 @@ def generate(
 
             raise
 
-        except subprocess.TimeoutExpired as exc:
-
-            _safe_kill_process(process)
-
-            raise InferenceTimeoutError(f"Diffusion generation timed out after {timeout} seconds") from exc
-
         except Exception:
 
             _safe_kill_process(process)
 
             raise
+
+        finally:
+            if watchdog is not None:
+                watchdog.cancel()
 
 
 

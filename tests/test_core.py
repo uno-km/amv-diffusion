@@ -6,6 +6,7 @@ import asyncio
 import os
 import sys
 import subprocess
+import time
 import pytest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
@@ -140,33 +141,27 @@ def test_generate_mock_process_failure(tmp_path):
             )
 
 
-def test_generate_mock_timeout_expired(tmp_path):
-    """Test that InferenceTimeoutError is raised when subprocess times out."""
-    dummy_output = tmp_path / "test_out.png"
+def test_a_silent_engine_is_ended_after_the_timeout(tmp_path):
+    """The engine prints nothing and does not end; only the timeout can stop it."""
     dummy_model = tmp_path / "model.gguf"
     dummy_model.write_bytes(b"GGUF" + b"\x00" * 64)
+    real_popen, engines = subprocess.Popen, []
 
-    mock_proc = MagicMock()
-    mock_proc.stdout = []
-    mock_proc.poll.return_value = None
-    mock_proc.wait.side_effect = subprocess.TimeoutExpired(cmd=["sd-cli"], timeout=1)
-    mock_proc.communicate.return_value = ("", "")
+    def start(cmd, **options):
+        options.pop("preexec_fn", None)
+        engines.append(real_popen([sys.executable, "-c", "import time; time.sleep(60)"], **options))
+        return engines[-1]
 
     with patch("amv_diffusion.core.resolve_model_path", return_value=dummy_model), \
          patch("amv_diffusion.core.locate_sd_cli", return_value=Path("/usr/bin/sd-cli")), \
          patch("amv_diffusion.hardware.resolve_device_backend", return_value=("cpu", 0)), \
-         patch("amv_diffusion.core.subprocess.Popen", return_value=mock_proc), \
+         patch("amv_diffusion.core.subprocess.Popen", side_effect=start), \
          patch("amv_diffusion.core.check_memory_safety", return_value=(True, "OK")):
-
+        started = time.monotonic()
         with pytest.raises(InferenceTimeoutError, match="timed out"):
-            generate(
-                prompt="test prompt",
-                model=str(dummy_model),
-                output=dummy_output,
-                timeout=1,
-                export_gallery=False,
-                wake_lock=False
-            )
+            generate(prompt="test prompt", model=str(dummy_model), output=tmp_path / "out.png", timeout=1, export_gallery=False)
+    assert time.monotonic() - started < 20
+    assert engines[-1].poll() is not None
 
 
 def test_safe_kill_process():

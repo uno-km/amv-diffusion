@@ -472,6 +472,35 @@ async function runTests() {
     }
   });
 
+  await it('a program with its own signal handler keeps its generation', () => {
+    if (process.platform === 'win32') return; // no such signals
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'amv-signal-'));
+    const bin = path.join(home, '.cache', 'termux-diffusion', 'bin');
+    fs.mkdirSync(bin, { recursive: true });
+    fs.writeFileSync(path.join(bin, 'sd-cli'), 'test', { mode: 0o755 });
+    const model = path.join(home, 'model.gguf');
+    fs.writeFileSync(model, Buffer.concat([Buffer.from('GGUF'), Buffer.alloc(64)]));
+    const engine = `
+      const a = process.argv; const png = Buffer.alloc(4096); Buffer.from('89504e470d0a1a0a', 'hex').copy(png);
+      setTimeout(() => require('fs').writeFileSync(a[a.indexOf('-o') + 1], png), 1500);`;
+    const script = `
+      const cp = require('child_process'); const realSpawn = cp.spawn;
+      cp.spawn = (cmd, args, opts) => realSpawn(process.execPath, ['-e', process.argv[4], '--', ...args], opts);
+      const { generate } = require(process.argv[1]);
+      if (process.argv[5] === 'own') process.on('SIGTERM', () => {});
+      setTimeout(() => process.kill(process.pid, 'SIGTERM'), 500);
+      generate({ prompt: 'x', model: process.argv[2], outputPath: process.argv[3], device: 'cpu', lowRamGuard: false, exportGallery: false })
+        .then(() => console.log('MESSAGE done'), (err) => console.log('MESSAGE error ' + err.message));`;
+    try {
+      const env = Object.assign({}, process.env, { HOME: home });
+      const run = (mode) => spawnSync(process.execPath, ['-e', script, path.join(__dirname, '..', 'index.js'), model, path.join(home, 'a.png'), engine, mode], { encoding: 'utf8', env, timeout: 60000 });
+      assert(run('own').stdout.includes('MESSAGE done'));
+      assert.strictEqual(run('none').signal, 'SIGTERM');
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   await it('generate() uses the preset option (the default model was downloaded instead)', () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'amv-preset-'));
     const bin = path.join(home, '.cache', 'termux-diffusion', 'bin');
