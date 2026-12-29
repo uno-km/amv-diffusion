@@ -53,3 +53,15 @@ def test_version_option(capsys):
         main(["--version"])
     assert end.value.code == 0
     assert capsys.readouterr().out.strip() == f"amv-diffusion {__version__}"
+
+
+def test_workflow_without_engine_is_one_message(monkeypatch, tmp_path, capsys):
+    from amv_diffusion import workflow
+    from amv_diffusion.exceptions import ProvisioningError
+
+    def no_engine(self, **kwargs):
+        raise ProvisioningError("Native 'sd-cli' binary not found on this system. Run 'amv-diffusion install'")
+
+    monkeypatch.setattr(workflow.WorkflowExecutor, "run", no_engine)
+    assert main(["workflow", "run", str(ROOT / "workflows" / "sdxs_lightning.json"), "-o", str(tmp_path)]) != 0
+    assert "amv-diffusion install" in capsys.readouterr().err

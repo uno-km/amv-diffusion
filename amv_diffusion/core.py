@@ -1343,7 +1343,7 @@ def generate(
 
                 "Native 'sd-cli' binary not found on this system. "
 
-                "Please run 'amv-diffusion doctor --install' or pass auto_provision=True to generate()."
+                "Run 'amv-diffusion install' or pass auto_provision=True to generate()."
 
             )
 

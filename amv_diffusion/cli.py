@@ -412,6 +412,11 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
             except WorkflowError as wf_err:
                 print(f"[ERROR] [WORKFLOW_FAILED]: {wf_err}", file=sys.stderr)
                 return 1
+            except RuntimeRequiredError:
+                raise
+            except TermuxDiffusionError as td_err:
+                print(f"[ERROR] [{td_err.code}]: {td_err}", file=sys.stderr)
+                return ExitCode.BUILD_ERROR
             except FileNotFoundError as fnf:
                 print(f"[ERROR] [FILE_NOT_FOUND]: {fnf}", file=sys.stderr)
                 return 1

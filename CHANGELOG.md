@@ -5,6 +5,7 @@
 
 ### Fixed
 - The built-in workflows ask for the schedule "normal", which the engine calls `discrete`: they ran with a warning. The web page no longer offers schedules that the engine does not have (`turbo`, `linear`, `ddim_uniform`).
+- `workflow run` without an engine is one message that names `amv-diffusion install`; it was a traceback with a command that does not exist (`doctor --install`).
 - `amv-diffusion --version` prints the version.
 - `generate --help` no longer lists `--checkpoint-latent`, `--resume-latent`, `--temporal-chunking`, `--tile-size` and `--temp-tile`. The engine has none of them, so each one ended in an error.
 - `instance start` of the component protocol says that there is no resident worker. It ended in a ValueError after it had noted the worker as running. `component doctor-lite` reports a missing engine; it always said that one was present.
