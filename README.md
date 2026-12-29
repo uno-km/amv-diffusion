@@ -208,6 +208,10 @@ main().catch(console.error);
 
 ---
 
+## Access, records and connectors
+
+`amv-diffusion web` serves this device only. `--network --api-key auto` opens it to other devices with a key. The terminal and a folder record who connects and what they do, and `--connector my_file.py` or `--webhook URL` add your own functions. All options: `docs/SERVER.md` in the repository, or `amv-diffusion web --help`.
+
 ## 🎛️ Complete Parameter Reference Matrix
 
 | Parameter Flag | Python SDK Key | Node.js Key | Type | Default | Engineering Purpose |

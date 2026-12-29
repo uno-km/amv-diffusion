@@ -1,10 +1,12 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
 import json
+import threading
+from pathlib import Path
 import urllib.request
 import urllib.error
 import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import ANY, patch, MagicMock
 
 from amv_diffusion.web import DiffusionWebServer
 from amv_diffusion.core import GenerationResult
@@ -95,15 +97,18 @@ def test_api_workflows(test_server):
 
 
 def test_api_generate_dispatch(test_server):
-    with patch("amv_diffusion.core.generate") as mock_gen:
+    # The name in web.py: with the one in core.py the job was real, and it downloaded a model of 1.5 GB.
+    with patch("amv_diffusion.web.generate") as mock_gen:
         mock_gen.return_value = MagicMock(
-            path=MagicMock(name="test.png"),
+            path=Path("test.png"),
             elapsed_sec=1.2,
             device="cpu",
             steps=1,
             seed=42,
             width=512,
-            height=512
+            height=512,
+            faces_detailed=0,
+            warnings=[],
         )
         gen_payload = {
             "prompt": "Test woman portrait",
@@ -120,12 +125,17 @@ def test_api_generate_dispatch(test_server):
             assert resp.status == 200
             data = json.loads(resp.read().decode("utf-8"))
             assert data["status"] == "running"
+        for _ in range(100):  # the job runs in a thread
+            if mock_gen.called:
+                break
+            threading.Event().wait(0.05)
+        assert mock_gen.called
 
 
 def test_server_default_port():
     server = DiffusionWebServer()
     assert server.port == 11553
-    assert server.host == "0.0.0.0"
+    assert server.host == "127.0.0.1"
 
 
 def test_cli_web_port_args():
@@ -135,15 +145,19 @@ def test_cli_web_port_args():
     with patch("amv_diffusion.web.run_web_server") as mock_run:
         # Case 1: no --port specified
         main(["web"])
-        mock_run.assert_called_with(host="0.0.0.0", port=11553, blocking=True)
+        mock_run.assert_called_with(host="127.0.0.1", port=11553, blocking=True, options=ANY)
 
         # Case 2: --port with no value
         main(["web", "--port"])
-        mock_run.assert_called_with(host="0.0.0.0", port=11553, blocking=True)
+        mock_run.assert_called_with(host="127.0.0.1", port=11553, blocking=True, options=ANY)
 
         # Case 3: --port with explicit value
         main(["web", "--port", "19999"])
-        mock_run.assert_called_with(host="0.0.0.0", port=19999, blocking=True)
+        mock_run.assert_called_with(host="127.0.0.1", port=19999, blocking=True, options=ANY)
+
+        # Case 4: open to the network, only when asked for
+        main(["web", "--network"])
+        mock_run.assert_called_with(host="0.0.0.0", port=11553, blocking=True, options=ANY)
 
 
 def test_workflow_update_node_and_save_api(test_server, tmp_path, monkeypatch):

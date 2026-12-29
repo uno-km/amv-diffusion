@@ -1,6 +1,13 @@
-# v3.0.6 — built-in workflows for pip users
+# v3.1.0 (2026-12-30) — access control, records and connectors for the server
+
+### Added
+- `amv-diffusion web --network on|off` opens the server to other devices or closes it. `--api-key` (`auto` makes one), `--allow`, `--block` and `--rate-limit` say who may use it.
+- The terminal shows who connects and what they do, with a summary at the end. The same records are kept in a folder (`--log-dir`, `--log-days`, `--log-max-mb`); `--access-log off|short|full` and `--log-content` set how much.
+- Connectors: `--connector FILE` adds own addresses, checks and actions in Python; `--webhook URL` sends every record to another program.
+- `--save-settings` keeps these options for the next start. All of it is described in `docs/SERVER.md`.
 
 ### Changed
+- `web` listens on this device only. Before, everyone in the network could use it without a login; `--network` opens it again.
 - The Termux wake lock is left alone unless you ask for it: `generate --wake-lock`, `wake_lock=True`, or `wakeLock: true` in Node. Before, every image released the lock of the whole Termux app at the end, also one that the user had set, for example to keep ssh running. With the screen off, a long generation may pause without the lock.
 
 ### Fixed

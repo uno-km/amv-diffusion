@@ -194,7 +194,9 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
     # web command (Mobile Web UI server - AmfyUI)
     web_parser = subparsers.add_parser("web", aliases=["ui", "amfy", "amfyui"], help="Launch AmfyUI Mobile Studio & ComfyUI-compatible DAG Visualizer")
     web_parser.add_argument("-p", "--port", type=int, nargs="?", const=11553, default=11553, help="Web server port (default: 11553)")
-    web_parser.add_argument("-H", "--host", type=str, default="0.0.0.0", help="Host interface to bind (default: 0.0.0.0)")
+    web_parser.add_argument("-H", "--host", type=str, default="127.0.0.1", help="Address to listen on (default: 127.0.0.1, this device only; see --network)")
+    from ._serverkit import add_server_options
+    add_server_options(web_parser)
 
     # ── AMEVA Component Protocol v1 ─────────────────────────────────────────
     try:
@@ -448,8 +450,14 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
             return 0
 
     elif args.command in ("web", "ui", "amfy", "amfyui"):
+        from ._serverkit import ServerOptionError, ServerOptions
         from .web import run_web_server
-        run_web_server(host=args.host, port=args.port, blocking=True)
+        try:
+            options = ServerOptions.from_args("amv-diffusion", args)
+            run_web_server(host=options.host(args.host), port=args.port, blocking=True, options=options)
+        except (ServerOptionError, OSError, OverflowError) as err:
+            print(f"[ERROR] [SERVER_NOT_STARTED]: {err}", file=sys.stderr)
+            return ExitCode.CLI_ERROR
         return 0
 
     elif args.command in ("component", "model", "instance"):

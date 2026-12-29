@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, unquote, urlparse
 
+from ._serverkit import ServerKit, ServerOptions
 from ._version import __version__
 from .core import generate, get_galaxy_gallery_dir, ProgressInfo
 from .hub import list_presets, list_cached_models, get_device_model_catalog
@@ -406,6 +407,22 @@ def _start_workflow_execution(body: Dict[str, Any], job_id: Optional[str] = None
     t = threading.Thread(target=wf_worker, daemon=True, name="WorkflowWorker")
     t.start()
 
+
+# For the records: what a request does, and what the page asks for all the time.
+_ACTIONS = {
+    ("GET", "/"): "open the page",
+    ("GET", "/outputs/*"): "see a picture",
+    ("GET", "/api/models"): "list the models",
+    ("GET", "/api/workflows*"): "read workflows",
+    ("POST", "/api/generate"): "make a picture",
+    ("POST", "/api/workflow/run"): "run a workflow",
+    ("POST", "/api/workflow/save"): "save a workflow",
+    ("POST", "/api/workflow/update_node"): "change a workflow",
+    ("POST", "/api/workflow/inspect"): "check a workflow",
+    ("POST", "/api/queue/cancel"): "cancel a job",
+    ("POST", "/api/queue/clear"): "clear the queue",
+}
+_STATUS_POLLS = ("/api/progress", "/api/queue", "/api/status")
 
 MAX_REQUEST_BYTES = 64 * 1024 * 1024  # workflows can hold images
 
@@ -3399,8 +3416,10 @@ class _WebServer(ThreadingHTTPServer):
 class DiffusionWebServer:
     """Production daemon wrapper for Termux Diffusion AmfyUI Mobile Server."""
 
-    def __init__(self, host: str = "0.0.0.0", port: int = 11553) -> None:
+    def __init__(self, host: str = "127.0.0.1", port: int = 11553, options: Optional[ServerOptions] = None) -> None:
+        """``options``: who may connect, records and connectors. Without them the server keeps no records."""
         self.host = host
+        self.kit = ServerKit("amv-diffusion", options, _ACTIONS, _STATUS_POLLS) if options is not None else None
         self.port = port
         self.server: Optional[ThreadingHTTPServer] = None
         self._thread: Optional[threading.Thread] = None
@@ -3419,15 +3438,21 @@ class DiffusionWebServer:
                 pass
 
         ThreadingHTTPServer.allow_reuse_address = True
-        self.server = _WebServer((self.host, self.port), DiffusionWebHandler)
+        self.server = _WebServer((self.host, self.port), self.kit.attach(DiffusionWebHandler) if self.kit else DiffusionWebHandler)
         actual_port = self.server.server_port
+        if self.kit:
+            self.kit.start(self.host, actual_port)
         logger.info("[DiffusionWebServer] AmfyUI Server live on http://%s:%d", self.host, actual_port)
         print(f"\n==================================================================")
         print(f"  AMEVA AmfyUI Mobile Studio Live (Galaxy S25/S21 Viewport)")
-        print(f"  Local Device URL  : http://localhost:{actual_port}")
-        if self.host in ("127.0.0.1", "::1", "localhost"):
+        if self.kit:
+            for line in self.kit.banner(self.host, actual_port):
+                print(f"  {line}")
+        elif self.host in ("127.0.0.1", "::1", "localhost"):
+            print(f"  Local Device URL  : http://localhost:{actual_port}")
             print("  Network            : off (this device only)")
         else:
+            print(f"  Local Device URL  : http://localhost:{actual_port}")
             print(f"  Network / Tailscale: http://{self.host}:{actual_port}")
             print("  There is no login: everyone on this network can start jobs and see the images.")
             print("  For this device only: amv-diffusion web -H 127.0.0.1")
@@ -3449,11 +3474,13 @@ class DiffusionWebServer:
         if self.server:
             self.server.shutdown()
             self.server.server_close()
+            if self.kit:
+                self.kit.close()
             logger.info("[DiffusionWebServer] Server terminated.")
 
 
-def run_web_server(host: str = "0.0.0.0", port: int = 11553, blocking: bool = True) -> DiffusionWebServer:
+def run_web_server(host: str = "127.0.0.1", port: int = 11553, blocking: bool = True, options: Optional[ServerOptions] = None) -> DiffusionWebServer:
     """Convenience entry point to launch the AmfyUI mobile web server."""
-    server = DiffusionWebServer(host=host, port=port)
+    server = DiffusionWebServer(host=host, port=port, options=options)
     server.start(blocking=blocking)
     return server
