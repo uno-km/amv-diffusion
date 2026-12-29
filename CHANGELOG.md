@@ -4,6 +4,8 @@
 - The Termux wake lock is left alone unless you ask for it: `generate --wake-lock`, `wake_lock=True`, or `wakeLock: true` in Node. Before, every image released the lock of the whole Termux app at the end, also one that the user had set, for example to keep ssh running. With the screen off, a long generation may pause without the lock.
 
 ### Fixed
+- The built-in workflows ask for the schedule "normal", which the engine calls `discrete`: they ran with a warning. The web page no longer offers schedules that the engine does not have (`turbo`, `linear`, `ddim_uniform`).
+- `generate --help` no longer lists `--checkpoint-latent`, `--resume-latent`, `--temporal-chunking`, `--tile-size` and `--temp-tile`. The engine has none of them, so each one ended in an error.
 - `instance start` of the component protocol says that there is no resident worker. It ended in a ValueError after it had noted the worker as running. `component doctor-lite` reports a missing engine; it always said that one was present.
 - The engine ends together with the program that started it: after Ctrl+C or a termination of the command line, the web server or a Node program it ran on for minutes and kept the memory.
 - An empty or unusable image file is an error. It was reported as a finished image.

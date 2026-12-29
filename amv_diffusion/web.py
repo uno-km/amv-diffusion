@@ -2772,7 +2772,7 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
             const opts = samplers.map(s => `<option value="${s}" ${s === v ? 'selected' : ''}>${s}</option>`).join('');
             inputHtml = `<select id="editProp_sampler_name" class="custom-select">${opts}</select>`;
           } else if (k === 'scheduler') {
-            const schedulers = ['karras', 'normal', 'exponential', 'simple', 'sgm_uniform', 'turbo', 'linear', 'ddim_uniform'];
+            const schedulers = ['karras', 'normal', 'exponential', 'simple', 'sgm_uniform', 'ays', 'beta', 'lcm'];
             const opts = schedulers.map(s => `<option value="${s}" ${s === v ? 'selected' : ''}>${s}</option>`).join('');
             inputHtml = `<select id="editProp_scheduler" class="custom-select">${opts}</select>`;
           } else if (k === 'width' || k === 'height' || k === 'guide_size') {

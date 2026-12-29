@@ -398,6 +398,9 @@ VALID_SAMPLERS = {
 
 }
 
+# ComfyUI workflows, also the built-in ones, call the plain schedule "normal"; the engine calls it "discrete".
+SCHEDULER_ALIASES = {"normal": "discrete"}
+
 VALID_SCHEDULERS = {
 
     "default", "discrete", "karras", "exponential", "ays", "gits", "sgm_uniform",
@@ -1785,6 +1788,8 @@ def generate(
     if schedule is not None and str(schedule).strip():
 
         sc_clean = str(schedule).lower().strip()
+
+        sc_clean = SCHEDULER_ALIASES.get(sc_clean, sc_clean)
 
         if sc_clean in VALID_SCHEDULERS:
 

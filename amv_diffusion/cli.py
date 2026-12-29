@@ -155,11 +155,6 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
     gen_parser.add_argument("--swap-allowance", type=str, default="auto", help="Swap that the memory warning counts as usable: 'auto' (half of the free swap), '0', '1G', '2G' (default: auto)")
     gen_parser.add_argument("--safe-budget", type=float, default=0.95, help="Share of the available memory that the memory warning counts as usable (default: 0.95)")
     gen_parser.add_argument("--full-accel", "--danger-force", dest="full_accel", action="store_true", default=False, help="Bypass all heuristic memory safety rails and run hardware at maximum unconstrained throttle")
-    gen_parser.add_argument("--checkpoint-latent", action="store_true", default=False, help="Save intermediate 4D latent tensor to disk immediately upon DiT completion")
-    gen_parser.add_argument("--resume-latent", type=str, default=None, help="Bypass DiT and resume from pre-computed .bin latent tensor for VAE decode")
-    gen_parser.add_argument("--temporal-chunking", type=int, default=None, help="Optional fast preview: chunk frames into N-frame slices (e.g. 9) to accelerate 3D attention")
-    gen_parser.add_argument("--tile-size", type=int, default=None, help="Explicit spatial VAE tile size override in pixels (e.g. 128, 256)")
-    gen_parser.add_argument("--temp-tile", type=int, default=None, help="Explicit temporal VAE tile size override in frames (e.g. 2, 4)")
 
     # install command
     inst_parser = subparsers.add_parser("install", help="Provision native Bionic CPU engine (sd-cli-cpu & libomp.so)")
@@ -340,11 +335,6 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
                 safe_mode=getattr(args, "safe_mode", False),
                 keep_apps_alive=getattr(args, "keep_apps_alive", False),
                 gpu_duty_cycle=getattr(args, "gpu_duty_cycle", None),
-                checkpoint_latent=getattr(args, "checkpoint_latent", False),
-                resume_latent=getattr(args, "resume_latent", None),
-                temporal_chunking=getattr(args, "temporal_chunking", None),
-                tile_size=getattr(args, "tile_size", None),
-                temp_tile=getattr(args, "temp_tile", None),
                 # full_accel, kill_threshold, swap_allowance and safe_budget are used above. generate() forwards
                 # every name it does not know to the engine, which stops at an unknown option.
                 auto_provision=True
