@@ -10,7 +10,7 @@ readme = "README.pypi.md"
 requires-python = ">=3.8"
 license = { text = "Apache-2.0" }
 authors = [
-    { name = "uno-km (AMEVA Foundation)", email = "zhfldk014745@naver.com" }
+    { name = "uno-km (AMEVA Foundation)", email = "amv.foundation.kr@gmail.com" }
 ]
 keywords = [
     "stable-diffusion",
