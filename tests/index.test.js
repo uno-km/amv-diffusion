@@ -444,6 +444,24 @@ async function runTests() {
     }
   });
 
+  await it('generate() uses the preset option (the default model was downloaded instead)', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'amv-preset-'));
+    const bin = path.join(home, '.cache', 'termux-diffusion', 'bin');
+    fs.mkdirSync(bin, { recursive: true });
+    fs.writeFileSync(path.join(bin, 'sd-cli'), 'test', { mode: 0o755 });
+    const script = `
+      const { generate } = require(process.argv[1]);
+      generate({ prompt: 'x', preset: 'no-such-preset', output: 'x.png', device: 'cpu', wakeLock: false, lowRamGuard: false })
+        .then(() => console.log('MESSAGE none'), (err) => console.log('MESSAGE ' + JSON.stringify(err.message)));`;
+    try {
+      const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home });
+      const res = spawnSync(process.execPath, ['-e', script, path.join(__dirname, '..', 'index.js')], { encoding: 'utf8', env, timeout: 60000 });
+      assert(res.stdout.includes("Unknown model preset: 'no-such-preset'"), res.stdout + res.stderr);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   await it('The package version is taken from package.json only', () => {
     const source = fs.readFileSync(path.join(__dirname, '..', 'index.js'), 'utf8');
     assert.deepStrictEqual(source.match(/amv-diffusion[a-z-]*\/\d[\d.]*/g), null);

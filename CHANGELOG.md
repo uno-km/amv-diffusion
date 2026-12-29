@@ -7,6 +7,7 @@
 - The error line of the engine is part of the exception and of the command line output, in Python and in Node. Before, only the end of the engine's help text was shown.
 - `pip install "amv-diffusion[gpu]"` did not install `amv-device-sdk`, so a GPU request still failed.
 - `--device cpu` used the Vulkan engine when only that one was installed (amv-runtime links `sd-cli` to it), which stopped with "CANNOT LINK EXECUTABLE". The CPU engine is installed instead.
+- Node: `generate({ preset: ... })` ignored the preset and downloaded the default model (1.5 GB).
 - `resolveDeviceBackend('opencl')` in Node failed with a ReferenceError.
 - Workflows: a value that is not a usable number was replaced by a default without a message. It is an error now that names the node, the field and the value. The values of `KSamplerAdvanced` are read from their own positions.
 - `detail_faces` reported success when no face detector was installed or the refinement had failed. The result has `faces_detailed` and `warnings`, which the command line, the web page and workflows also show.

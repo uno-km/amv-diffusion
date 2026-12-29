@@ -1381,7 +1381,7 @@ function generate(options) {
     try {
       const prompt = options.prompt;
       const sanitizedPrompt = String(prompt).replace(/\x00/g, '').replace(/\r\n/g, ' ').replace(/\n/g, ' ').trim();
-  const model = options.model || 'realistic';
+  const model = options.model || options.preset || 'realistic';
   const rawDevice = options.device || 'cpu';
   const effectiveNegative = options.negativePrompt !== undefined
     ? options.negativePrompt
