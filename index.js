@@ -1549,7 +1549,8 @@ function generate(options) {
   const modelPath = await resolveModelPath(model);
 
   const timestamp = Math.floor(Date.now() / 1000);
-  const outPath = options.output ? path.resolve(options.output) : path.join(getGalaxyGalleryDir(), `ai_gen_${timestamp}.png`);
+  const requestedPath = options.output || options.outputPath;
+  const outPath = requestedPath ? path.resolve(requestedPath) : path.join(getGalaxyGalleryDir(), `ai_gen_${timestamp}.png`);
 
   if (!fs.existsSync(path.dirname(outPath))) {
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
@@ -1827,6 +1828,7 @@ function generate(options) {
 
         const result = {
           path: outPath,
+          outputPath: outPath,
           galleryPath: galleryPath,
           prompt: prompt,
           model: model,

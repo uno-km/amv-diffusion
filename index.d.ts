@@ -114,6 +114,8 @@ export interface MemorySafetyResult {
 export interface GenerateOptions {
   prompt: string;
   model?: 'realistic' | 'speed' | 'sdxs' | 'turbo' | 'anime' | 'z-image-turbo' | 'z-image' | 'turbo-6b' | string;
+  /** Same as `output`. */
+  outputPath?: string;
   preset?: 'realistic' | 'speed' | 'sdxs' | 'turbo' | 'anime' | 'z-image-turbo' | 'z-image' | 'turbo-6b' | string;
   device?: 'cpu' | 'gpu' | 'opencl' | 'vulkan' | 'auto' | string;
   negativePrompt?: string;
@@ -169,6 +171,8 @@ export interface GenerateOptions {
 
 export interface GenerationResult {
   path: string;
+  /** Same as `path`. */
+  outputPath: string;
   galleryPath: string | null;
   prompt: string;
   model: string;

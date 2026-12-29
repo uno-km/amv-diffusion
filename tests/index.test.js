@@ -444,6 +444,34 @@ async function runTests() {
     }
   });
 
+  await it('outputPath is the place of the image and part of the result', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'amv-outpath-'));
+    const bin = path.join(home, '.cache', 'termux-diffusion', 'bin');
+    fs.mkdirSync(bin, { recursive: true });
+    fs.writeFileSync(path.join(bin, 'sd-cli'), 'test', { mode: 0o755 });
+    const model = path.join(home, 'model.gguf');
+    fs.writeFileSync(model, Buffer.concat([Buffer.from('GGUF'), Buffer.alloc(64)]));
+    const target = path.join(home, 'wanted.png');
+    // The simulated engine writes a PNG to the path that it is given with -o.
+    const engine = `
+      const a = process.argv; const png = Buffer.alloc(4096); Buffer.from('89504e470d0a1a0a', 'hex').copy(png);
+      require('fs').writeFileSync(a[a.indexOf('-o') + 1], png);`;
+    const script = `
+      const cp = require('child_process'); const realSpawn = cp.spawn;
+      cp.spawn = (cmd, args, opts) => realSpawn(process.execPath, ['-e', process.argv[4], '--', ...args], { stdio: opts && opts.stdio });
+      const { generate } = require(process.argv[1]);
+      generate({ prompt: 'x', model: process.argv[2], outputPath: process.argv[3], device: 'cpu', wakeLock: false, lowRamGuard: false })
+        .then((r) => console.log('MESSAGE ' + r.outputPath), (err) => console.log('MESSAGE error ' + err.message));`;
+    try {
+      const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home });
+      const res = spawnSync(process.execPath, ['-e', script, path.join(__dirname, '..', 'index.js'), model, target, engine], { encoding: 'utf8', env, timeout: 60000 });
+      assert(res.stdout.includes('MESSAGE ' + target), res.stdout + res.stderr);
+      assert(fs.existsSync(target));
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   await it('generate() uses the preset option (the default model was downloaded instead)', () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'amv-preset-'));
     const bin = path.join(home, '.cache', 'termux-diffusion', 'bin');
