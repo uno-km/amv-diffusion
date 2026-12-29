@@ -35,12 +35,9 @@ def get_engine_bin_dir() -> Path:
 
 
 def get_engine_lib_dir() -> Path:
-    """Return canonical directory where native shared libraries reside ($PREFIX/lib SSOT)."""
-    prefix = os.environ.get("PREFIX") or TERMUX_PREFIX
-    if is_android_termux() or os.path.exists(prefix):
-        lib_dir = Path(prefix) / "lib"
-    else:
-        lib_dir = get_default_cache_dir() / "lib"
+    """The folder for the libraries of the CPU engine. $PREFIX/lib is shared: a libomp.so of ours there broke programs that
+    were built on the same device with a newer compiler."""
+    lib_dir = get_default_cache_dir() / "lib"
     lib_dir.mkdir(parents=True, exist_ok=True)
     return lib_dir
 

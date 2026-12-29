@@ -14,6 +14,7 @@
 - Node.js: `launchAmfyUI()` listens on this device only, as `amv-diffusion web` does; it still opened the server to the whole network. `network: true` opens it, `apiKey` sets a key.
 - Python 3.14 on Android: one request with deep nesting ended the whole server, because a thread has only 1 MB of stack there. The threads get 8 MB now.
 - Python 3.8 and 3.9, which the package names as supported, could not import it.
+- `amv-diffusion install` keeps its `libomp.so` in its own folder. It was put into `$PREFIX/lib`, and programs that were compiled on the phone with OpenMP then did not start. A copy from an earlier version stays there; if nothing else needs it, remove it with `rm $PREFIX/lib/libomp.so`.
 - Node.js: Z-Image could not be used at all. The address of the model answers "no access", `z-image` and `turbo-6b` asked for a file named "undefined", and a missing decoder was left out without a word. The files are the same as in Python now, and a failed download is an error.
 - Node.js: `taesd: "auto"`, as in the README, was taken for a file name. Redirects without a host name are followed, and a download that ends early is an error.
 - `--taesd auto` used the decoder of FLUX for SD 1.x and 2.x models too, whose images it cannot read. It takes the decoder that fits or says which one is missing.

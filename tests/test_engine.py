@@ -25,6 +25,7 @@ def test_engine_directories():
     assert isinstance(lib_dir, Path)
     assert bin_dir.is_dir()
     assert lib_dir.is_dir()
+    assert lib_dir != Path(os.environ.get("PREFIX", "/data/data/com.termux/files/usr")) / "lib"  # shared with every other program
 
 
 def test_get_binary_path_cpu_returns_path_or_none():

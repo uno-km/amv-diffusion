@@ -71,8 +71,8 @@ def get_clean_execution_env(
         existing_parts = [p for p in existing_parts if not p.startswith(str(Path(prefix) / "lib"))]
     else:
         lib_candidates = [
-            str(Path(prefix) / "lib"),
             str(Path.home() / ".cache" / "termux-diffusion" / "lib"),
+            str(Path(prefix) / "lib"),
             str(Path.home() / ".cache" / "termux-diffusion" / "staging" / "lib"),
             str(Path.home() / ".local" / "lib"),
         ]
