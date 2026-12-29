@@ -32,7 +32,7 @@ def test_get_binary_path_cpu_returns_path_or_none():
     assert res is None or isinstance(res, Path)
 
 
-def test_zero_silent_fallback_vulkan_never_returns_cpu_binary(tmp_path):
+def test_zero_silent_fallback_vulkan_never_returns_cpu_binary(tmp_path, monkeypatch):
     """Zero-Silent-Fallback Core Test:
     When backend is 'vulkan' or 'gpu', but only CPU binary (sd-cli) exists,
     get_binary_path MUST return None and NEVER fall back to the CPU binary."""
@@ -41,6 +41,9 @@ def test_zero_silent_fallback_vulkan_never_returns_cpu_binary(tmp_path):
     cpu_bin = mock_bin_dir / "sd-cli"
     cpu_bin.touch(mode=0o755)
 
+    # Engines installed on the test device must stay invisible.
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setattr("amv_diffusion.engine.TERMUX_PREFIX", str(tmp_path / "prefix"))
     with patch("amv_diffusion.engine.get_engine_bin_dir", return_value=mock_bin_dir), \
          patch("shutil.which", return_value=None):
         vk_result = get_binary_path(backend="vulkan")

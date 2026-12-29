@@ -10,6 +10,8 @@ Provides production-grade on-device graphics AI tools without cloud dependencies
 5. Magic Layers (decompose_layers): Multi-layer asset decomposition for AmfyUI Canvas.
 """
 
+from __future__ import annotations
+
 import json
 import logging
 import os
@@ -18,8 +20,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageOps
+try:
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter, ImageOps
+    _IMPORT_ERROR = None
+except ImportError as _error:  # Optional: the package must import and generate without them.
+    np = None
+    Image = ImageDraw = ImageFilter = ImageOps = None
+    _IMPORT_ERROR = _error
 
 logger = logging.getLogger("amv_diffusion.canvas")
 
@@ -43,6 +51,13 @@ class CanvasProfilingResult:
             f"RAM Delta: {self.rss_delta_mb:+.1f}MB (Peak: {self.peak_rss_mb:.1f}MB) | "
             f"Device: {self.device}"
         )
+
+
+def _require_imaging() -> None:
+    if _IMPORT_ERROR is not None:
+        raise ImportError(
+            "The canvas tools need numpy and Pillow. Install them with: pip install \"amv-diffusion[detailer]\""
+        ) from _IMPORT_ERROR
 
 
 def _get_process_rss_mb() -> float:
@@ -83,6 +98,7 @@ def magic_eraser(
     Returns:
         Tuple of (Infilled Image.Image, CanvasProfilingResult).
     """
+    _require_imaging()
     t0 = time.perf_counter()
     rss_before = _get_process_rss_mb()
 
@@ -162,6 +178,7 @@ def magic_grab(
     Returns:
         Tuple of (Subject RGBA Image, Clean Background RGB Image, CanvasProfilingResult).
     """
+    _require_imaging()
     t0 = time.perf_counter()
     rss_before = _get_process_rss_mb()
 
@@ -231,6 +248,7 @@ def magic_expand(
     Returns:
         Tuple of (Padded Canvas Image, Border Mask Image (255=margin to inpaint), CanvasProfilingResult).
     """
+    _require_imaging()
     t0 = time.perf_counter()
     rss_before = _get_process_rss_mb()
 
@@ -296,6 +314,7 @@ def decompose_layers(
     Returns:
         Tuple of (Manifest Dict, CanvasProfilingResult).
     """
+    _require_imaging()
     t0 = time.perf_counter()
     rss_before = _get_process_rss_mb()
 

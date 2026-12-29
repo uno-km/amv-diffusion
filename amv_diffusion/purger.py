@@ -97,7 +97,8 @@ def purge_idle_processes(threshold_mb: float = 50.0) -> PurgeSummary:
     targets_to_terminate: List[Tuple[int, str, float]] = []
 
     for entry in proc_dir.iterdir():
-        if not entry.is_dir() or not entry.name.isdigit():
+        # The name first: Android refuses to inspect other entries, such as /proc/fb.
+        if not entry.name.isdigit() or not entry.is_dir():
             continue
 
         pid = int(entry.name)

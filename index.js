@@ -1377,7 +1377,8 @@ function generate(options) {
     : activeDefaultNegativePrompt;
   const width = options.width || 512;
   const height = options.height || 512;
-  const seed = options.seed !== undefined ? options.seed : -1;
+  // The engine uses a fixed seed when it gets none, so every image would be the same.
+  const seed = options.seed != null && options.seed >= 0 ? options.seed : crypto.randomInt(2 ** 32);
   const threads = options.threads || getOptimalThreadCount();
   const timeout = options.timeout || 1800000;
   const lowRamGuard = options.lowRamGuard !== false;
@@ -1611,7 +1612,7 @@ function generate(options) {
     const sanitizedNeg = String(effectiveNegative).replace(/\x00/g, '').replace(/\r\n/g, ' ').replace(/\n/g, ' ').trim();
     if (sanitizedNeg) cmdArgs.push('-n', sanitizedNeg);
   }
-  if (seed >= 0) cmdArgs.push('--seed', String(seed));
+  cmdArgs.push('--seed', String(seed));
 
   const customBackend = options.backend;
   if (customBackend && String(customBackend).trim()) {
@@ -1807,6 +1808,7 @@ function generate(options) {
           device: effectiveDevice,
           steps: steps,
           cfgScale: options.cfgScale || (presets[model] ? presets[model].default_cfg : 4.0),
+          seed: seed,
           elapsedSec: elapsedSec,
           samplingMethod: effectiveSampler,
           schedule: effectiveSchedule,

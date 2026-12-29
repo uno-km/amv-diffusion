@@ -29,9 +29,10 @@ def test_explicit_gpu_without_runtime_stops(device):
     assert "not installed" in text
     assert "no CPU fallback was used" in text
     assert "AMUDA" in text
-    assert 'pip install "ameva-runtime>=2.0.0"' in text
-    assert "npm install -g @ameva/runtime" in text
-    assert "https://github.com/uno-km/ameva-runtime-releases" in text
+    # The text comes from amv-device-sdk 0.2.1, which names the renamed packages.
+    assert 'pip install "amv-runtime>=2.0.0"' in text
+    assert "npm install -g amv-runtime" in text
+    assert "https://github.com/uno-km/amv-runtime-releases" in text
     assert "--device cpu" in text
 
 

@@ -552,3 +552,17 @@ def test_strict_vulkan_failure_raises(tmp_path):
             )
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="process groups exist on POSIX only")
+@pytest.mark.parametrize("own_group", [False, True])
+def test_stopping_the_engine_leaves_the_caller_running(own_group):
+    """The caller runs in a session of its own here, so that a regression cannot end the test run."""
+    caller = (
+        "import subprocess, sys\n"
+        "from amv_diffusion.core import _safe_kill_process\n"
+        f"engine = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'], start_new_session={own_group})\n"
+        "_safe_kill_process(engine)\n"
+        "print('caller alive, engine', engine.poll())\n"
+    )
+    result = subprocess.run([sys.executable, "-c", caller], capture_output=True, text=True, timeout=25, start_new_session=True)
+    assert result.returncode == 0, result.stderr
+    assert "caller alive, engine -15" in result.stdout

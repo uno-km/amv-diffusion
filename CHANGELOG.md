@@ -1,3 +1,24 @@
+# v3.0.4 — security fix for the web interface; new installations generate images again
+
+### Security
+Update if you run `amv-diffusion web`: the server listens on all network interfaces by default and has no login.
+- `/outputs/<name>` also searched the home and working directory and returned any file there, such as `.git-credentials`. Only PNG, JPEG and WebP files of the output folders are served.
+- A workflow ID could contain a path, so other `.json` files could be read and files could be written outside the workflow folder. An ID is now a plain name.
+- A workflow sent over the network could name a workflow file or a photo on the device. It must be a JSON object, and its nodes can use images of the output folder only.
+- Other web sites could send commands through the browser of a user. Their requests are refused and the `Access-Control-Allow-*` headers are gone.
+
+### Fixed
+- `pip install amv-diffusion` without extras failed at import with "No module named 'numpy'". numpy and Pillow are needed only for the canvas tools and face refinement: `pip install "amv-diffusion[detailer]"`.
+- `amv-diffusion generate` failed on new installations with the released CPU engine ("Engine process failed with return code 1"). The command line sent its own options (`--swap-allowance`, `--safe-budget`) to the engine, which does not know them.
+- Without a seed, or with seed -1, every generation used the same fixed seed of the engine, so the same prompt always gave the same image. A random seed is chosen now, in Python and in Node, and the result contains it.
+- On Android and Linux, a timeout, a cancellation or an error during a generation also ended the program that had started it, for example the web server. Only the engine is stopped.
+- `amv-diffusion generate --kill` stopped with "Permission denied: /proc/fb" on Android.
+
+### Known limits
+- There is still no login: people on the same network can open the page and start jobs. Use `amv-diffusion web -H 127.0.0.1` to allow this device only.
+
+---
+
 # v3.0.3 on npm (2026-12-23) — the Node package loads and installs its engine again
 
 ### Fixed

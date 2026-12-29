@@ -374,6 +374,39 @@ async function runTests() {
     assert.strictEqual(caughtNoPrompt, true);
   });
 
+  // 20. The engine has a fixed default seed: a random one has to be sent explicitly
+  await it('generate sends the given seed, or another random seed each time', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'amv-diffusion-'));
+    const bin = path.join(home, '.cache', 'termux-diffusion', 'bin');
+    fs.mkdirSync(bin, { recursive: true });
+    fs.writeFileSync(path.join(bin, 'sd-cli'), 'test', { mode: 0o755 });
+    const model = path.join(home, 'model.gguf');
+    fs.writeFileSync(model, Buffer.concat([Buffer.from('GGUF'), Buffer.alloc(64)]));
+    const script = `
+      const cp = require('child_process'); const seeds = [];
+      cp.spawn = (cmd, args) => { if (args && args.includes('--seed')) seeds.push(args[args.indexOf('--seed') + 1]); throw new Error('stop here'); };
+      const { generate } = require(process.argv[1]);
+      (async () => {
+        for (const seed of [0, 42, undefined, null, -1, -1]) {
+          try { await generate({ prompt: 'x', model: process.argv[2], seed, output: process.argv[2] + '.png', wakeLock: false, lowRamGuard: false }); } catch (err) { if (!/stop here/.test(err.message)) console.error(err.message); }
+        }
+        console.log('SEEDS ' + JSON.stringify(seeds));
+      })();`;
+    try {
+      const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home });
+      const res = spawnSync(process.execPath, ['-e', script, path.join(__dirname, '..', 'index.js'), model], { encoding: 'utf8', env, timeout: 60000 });
+      const line = res.stdout.split('\n').find((l) => l.startsWith('SEEDS '));
+      assert(line, res.stdout + res.stderr);
+      const seeds = JSON.parse(line.slice(6));
+      assert.strictEqual(seeds.length, 6, res.stdout + res.stderr);
+      assert.deepStrictEqual(seeds.slice(0, 2), ['0', '42']);
+      assert.strictEqual(new Set(seeds.slice(2)).size, 4);
+      assert(seeds.slice(2).every((s) => Number(s) >= 0 && Number(s) < 2 ** 32));
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   if (fs.existsSync(dummyModelGguf)) {
     fs.unlinkSync(dummyModelGguf);
   }

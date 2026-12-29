@@ -15,6 +15,7 @@ import os
 import queue
 
 import re
+import secrets
 
 import signal
 
@@ -484,6 +485,18 @@ import signal
 
 
 
+def _engine_process_group(pid: int) -> int:
+    """Return the process group of the engine, but never the group of this program.
+
+    The engine normally starts in the group of its caller. A signal to that group would also end the
+    caller, for example the web server, so this case is refused and only the engine itself is signalled.
+    """
+    pgid = os.getpgid(pid)
+    if pgid == os.getpgrp():
+        raise PermissionError("the engine shares the process group of its caller")
+    return pgid
+
+
 def _safe_kill_process(proc: Optional[subprocess.Popen], timeout: float = 2.0) -> None:
 
     """Safely terminate and reap child process groups with granular exception handling and zero zombie leak."""
@@ -528,7 +541,7 @@ def _safe_kill_process(proc: Optional[subprocess.Popen], timeout: float = 2.0) -
 
             try:
 
-                pgid = os.getpgid(pid)
+                pgid = _engine_process_group(pid)
 
                 os.killpg(pgid, signal.SIGTERM)
 
@@ -594,7 +607,7 @@ def _safe_kill_process(proc: Optional[subprocess.Popen], timeout: float = 2.0) -
 
             try:
 
-                pgid = os.getpgid(pid)
+                pgid = _engine_process_group(pid)
 
                 os.killpg(pgid, signal.SIGKILL)
 
@@ -1067,6 +1080,10 @@ def generate(
     if not prompt or not str(prompt).strip():
 
         raise ValueError("Prompt must not be empty.")
+
+    if seed is None or seed < 0:
+        # The engine uses a fixed seed when it gets none, so every image would be the same.
+        seed = secrets.randbelow(2**32)
 
 
 
@@ -1598,9 +1615,7 @@ def generate(
 
         cmd.extend(["-n", sanitized_neg])
 
-    if seed >= 0:
-
-        cmd.extend(["--seed", str(seed)])
+    cmd.extend(["--seed", str(seed)])
 
     # Append GPU offloading args from hardware detection
 

@@ -17,7 +17,6 @@ from __future__ import annotations
 import io
 import json
 import logging
-import mimetypes
 import os
 import sys
 import threading
@@ -26,7 +25,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from .core import generate, get_galaxy_gallery_dir, ProgressInfo
 from .hub import list_presets, list_cached_models, get_device_model_catalog
@@ -36,7 +35,7 @@ from .hardware import (
     get_system_resource_metrics,
     TermuxExecutionGuard,
 )
-from .platform import is_android_termux
+from .platform import get_default_cache_dir, is_android_termux
 from .workflow import (
     WorkflowExecutor,
     WorkflowParser,
@@ -86,15 +85,37 @@ _CURRENT_JOB: Dict[str, Any] = {
 }
 
 
-def _get_latest_existing_result() -> Optional[Dict[str, Any]]:
-    output_dirs = [
+_IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+
+
+def _output_dirs() -> List[Path]:
+    """The only folders whose images are served. Never add the home or working directory."""
+    return [
         get_galaxy_gallery_dir(),
         Path("/sdcard/DCIM/TermuxDiffusion"),
         Path.home() / "storage" / "dcim" / "TermuxDiffusion",
         Path("/sdcard/Pictures/TermuxDiffusion"),
         Path.home() / "storage" / "pictures" / "TermuxDiffusion",
         Path.home() / ".cache" / "termux-diffusion" / "outputs",
+        get_default_cache_dir() / "outputs",
     ]
+
+
+def _find_output_image(filename: str) -> Optional[Path]:
+    """Image with this exact name in an output folder; links to other places are not followed."""
+    if filename != os.path.basename(filename) or "\\" in filename or filename.startswith("."):
+        return None
+    if Path(filename).suffix.lower() not in _IMAGE_TYPES:
+        return None
+    for directory in _output_dirs():
+        candidate = directory / filename
+        if candidate.is_file() and candidate.resolve().parent == directory.resolve():
+            return candidate
+    return None
+
+
+def _get_latest_existing_result() -> Optional[Dict[str, Any]]:
+    output_dirs = _output_dirs()
     latest_file: Optional[Path] = None
     latest_mtime: float = 0.0
     for d in output_dirs:
@@ -338,7 +359,8 @@ def _start_workflow_execution(body: Dict[str, Any], job_id: Optional[str] = None
                     device=device,
                     force_run=force_run,
                     progress=True,
-                    node_progress_callback=on_node_stage
+                    node_progress_callback=on_node_stage,
+                    allow_local_files=False
                 )
 
                 with _STATE_LOCK:
@@ -367,7 +389,7 @@ def _start_workflow_execution(body: Dict[str, Any], job_id: Optional[str] = None
 class DiffusionWebHandler(BaseHTTPRequestHandler):
     """Zero-dependency HTTP request handler for mobile client and REST APIs."""
 
-    server_version = "TermuxDiffusionWeb/1.4.0"
+    server_version = "AmvDiffusionWeb"
 
     def log_message(self, format: str, *args: Any) -> None:
         logger.debug("[HTTP] " + format % args)
@@ -377,17 +399,18 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
         self.wfile.write(payload)
 
     def do_OPTIONS(self) -> None:
+        # No Access-Control headers: pages of other sites may not use this server.
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
+
+    def _is_foreign_origin(self) -> bool:
+        """Browsers send Origin with every cross-site POST; tools such as curl send none."""
+        origin = self.headers.get("Origin")
+        return origin is not None and urlparse(origin).netloc.lower() != self.headers.get("Host", "").lower()
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
@@ -444,12 +467,22 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
         path = parsed.path
 
         content_length = int(self.headers.get("Content-Length", 0))
+        if self._is_foreign_origin():
+            # Closing with unread data resets the connection, and the answer can get lost.
+            self.rfile.read(max(0, min(content_length, 65536)))
+            self.close_connection = True
+            self._send_json({"error": "Requests from other sites are not allowed"}, 403)
+            return
+
         body_bytes = self.rfile.read(content_length) if content_length > 0 else b""
 
         try:
             body = json.loads(body_bytes.decode("utf-8")) if body_bytes else {}
         except json.JSONDecodeError:
             self._send_json({"error": "Malformed JSON payload"}, 400)
+            return
+        if not isinstance(body, dict):
+            self._send_json({"error": "The payload must be a JSON object"}, 400)
             return
 
         if path == "/api/generate":
@@ -512,15 +545,21 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
         workflows = list_builtin_workflows()
         self._send_json({"workflows": workflows, "total": len(workflows)})
 
+    def _load_workflow(self, wf_id: str) -> Optional[Dict[str, Any]]:
+        try:
+            return get_builtin_workflow(wf_id)
+        except WorkflowError:
+            return None  # An invalid ID names no workflow; the caller answers 404.
+
     def _serve_workflow_detail_api(self, wf_id: str) -> None:
-        data = get_builtin_workflow(wf_id)
+        data = self._load_workflow(wf_id)
         if not data:
             self.send_error(HTTPStatus.NOT_FOUND, f"Workflow not found: {wf_id}")
             return
         self._send_json(data)
 
     def _serve_workflow_export_api(self, wf_id: str) -> None:
-        data = get_builtin_workflow(wf_id)
+        data = self._load_workflow(wf_id)
         if not data:
             self.send_error(HTTPStatus.NOT_FOUND, f"Workflow not found: {wf_id}")
             return
@@ -533,30 +572,12 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
     def _serve_output_file(self, filename: str) -> None:
-        safe_name = os.path.basename(filename)
-        output_dirs = [
-            get_galaxy_gallery_dir(),
-            Path("/sdcard/DCIM/TermuxDiffusion"),
-            Path.home() / "storage" / "dcim" / "TermuxDiffusion",
-            Path.home() / ".cache" / "termux-diffusion" / "outputs",
-            Path("/sdcard/Pictures/TermuxDiffusion"),
-            Path.home() / "storage" / "pictures" / "TermuxDiffusion",
-            Path.home(),
-            Path.cwd()
-        ]
-        target_file = None
-        for d in output_dirs:
-            p = d / safe_name
-            if p.is_file():
-                target_file = p
-                break
-
-        if not target_file:
-            self.send_error(HTTPStatus.NOT_FOUND, f"Image not found: {safe_name}")
+        target_file = _find_output_image(unquote(filename))
+        if target_file is None:
+            self.send_error(HTTPStatus.NOT_FOUND, "Image not found")
             return
 
-        mime_type, _ = mimetypes.guess_type(str(target_file))
-        mime_type = mime_type or "application/octet-stream"
+        mime_type = _IMAGE_TYPES[target_file.suffix.lower()]
 
         try:
             with open(target_file, "rb") as f:
@@ -564,7 +585,8 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", mime_type)
             self.send_header("Content-Length", str(len(content)))
-            self.send_header("Cache-Control", "public, max-age=86400")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "private, max-age=86400")
             self.end_headers()
             self.wfile.write(content)
         except Exception as e:
@@ -601,6 +623,8 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
                     return
             else:
                 wf_data = body.get("workflow", body)
+            if not isinstance(wf_data, dict):
+                raise WorkflowError("The workflow must be a JSON object.")
             inspection_result = inspect_workflow_details(wf_data)
             self._send_json(inspection_result)
         except WorkflowError as wfe:

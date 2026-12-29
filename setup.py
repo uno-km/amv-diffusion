@@ -13,7 +13,7 @@ if os.path.exists(readme_path):
 
 setup(
     name="amv-diffusion",
-    version="3.0.3",
+    version="3.0.4",
     description="On-device Stable Diffusion runtime utilizing device resources for Android Termux & Samsung Galaxy (Dual-Engine Python & Node.js)",
     long_description=long_description,
     long_description_content_type="text/markdown",

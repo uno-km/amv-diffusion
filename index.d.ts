@@ -174,6 +174,7 @@ export interface GenerationResult {
   device?: string;
   steps: number;
   cfgScale: number;
+  seed: number;
   elapsedSec: number;
 }
 

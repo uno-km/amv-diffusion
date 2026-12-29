@@ -116,7 +116,9 @@ def test_vram_policy_tier3_a35_6gb_constrained():
 
 def test_termux_execution_guard_context_lifecycle():
     """TermuxExecutionGuard context manager must enter and exit safely without raising."""
-    with patch("amv_diffusion.hardware.is_termux", return_value=False):
+    # The guard also looks for the Termux folder, which exists when this test runs on a phone.
+    with patch("amv_diffusion.hardware.is_termux", return_value=False), \
+         patch("amv_diffusion.hardware.os.path.exists", return_value=False):
         with TermuxExecutionGuard(enable_wake_lock=True, boost_priority=True) as guard:
             assert guard is not None
             assert guard.wake_lock_acquired is False

@@ -111,6 +111,7 @@ class ExecutionContext:
     node_outputs: Dict[str, Any] = field(default_factory=dict)
     generated_images: List[Path] = field(default_factory=list)
     extra_params: Dict[str, Any] = field(default_factory=dict)
+    allow_local_files: bool = True
 
 
 class WorkflowParser:
@@ -748,6 +749,8 @@ def handle_face_detailer(node: WorkflowNode, inputs: Dict[str, Any], ctx: Execut
             img_input = ctx.generated_images[-1]
         else:
             raise WorkflowError(f"[FaceDetailer Node {node.id}] No source image found to refine.")
+    elif not ctx.allow_local_files and Path(str(img_input)).resolve().parent != ctx.output_dir:
+        raise WorkflowError(f"[FaceDetailer Node {node.id}] Only images of the output folder can be refined here.")
 
     steps = int(inputs.get("steps", 2))
     denoise = float(inputs.get("denoise", 0.35))
@@ -813,6 +816,7 @@ class WorkflowExecutor:
         json_progress: bool = False,
         extra_params: Optional[Dict[str, Any]] = None,
         node_progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
+        allow_local_files: bool = True,
     ) -> WorkflowExecutionResult:
         """Executes a ComfyUI workflow end-to-end.
 
@@ -825,7 +829,11 @@ class WorkflowExecutor:
             json_progress: Stream NDJSON progress events.
             extra_params: Key-value parameter overrides.
             node_progress_callback: Real-time callback reporting active node stage.
+            allow_local_files: False for requests from the network: the workflow must be a
+                dictionary, and its nodes may read images of the output folder only.
         """
+        if not allow_local_files and not isinstance(workflow, dict):
+            raise WorkflowFormatError("The workflow must be a JSON object.")
         start_time = time.time()
         wf_path = Path(workflow).resolve() if isinstance(workflow, (str, Path)) and os.path.exists(str(workflow)) else None
 
@@ -848,7 +856,8 @@ class WorkflowExecutor:
             force_run=force_run,
             progress=progress,
             json_progress=json_progress,
-            extra_params=dict(extra_params or {})
+            extra_params=dict(extra_params or {}),
+            allow_local_files=allow_local_files
         )
 
         executed_node_ids: List[str] = []
@@ -1031,15 +1040,27 @@ def list_builtin_workflows() -> List[Dict[str, Any]]:
     return results
 
 
+def _workflow_file(directory: Path, workflow_id: str) -> Path:
+    """File of a workflow ID inside directory. An ID is a plain name, never a path."""
+    if (
+        not isinstance(workflow_id, str)
+        or not 0 < len(workflow_id) <= 128
+        or workflow_id.startswith(".")
+        or any(c in '/\\:"' or not c.isprintable() for c in workflow_id)
+    ):
+        raise WorkflowFormatError("Invalid workflow ID: use a plain name without path characters.")
+    return directory / f"{workflow_id}.json"
+
+
 def get_builtin_workflow(workflow_id: str) -> Optional[Dict[str, Any]]:
     """Loads and returns workflow JSON dictionary by ID, searching user dir then bundled dir."""
-    user_target = get_user_workflows_dir() / f"{workflow_id}.json"
+    user_target = _workflow_file(get_user_workflows_dir(), workflow_id)
     if user_target.is_file():
         with open(user_target, "r", encoding="utf-8") as f:
             return json.load(f)
 
     wf_dir = get_workflows_dir()
-    target = wf_dir / f"{workflow_id}.json"
+    target = _workflow_file(wf_dir, workflow_id)
     if target.is_file():
         with open(target, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -1075,8 +1096,8 @@ def save_user_workflow(
             workflow_id = f"workflow_{int(time.time())}"
 
     user_dir = get_user_workflows_dir()
+    target_path = _workflow_file(user_dir, workflow_id)
     user_dir.mkdir(parents=True, exist_ok=True)
-    target_path = user_dir / f"{workflow_id}.json"
 
     with open(target_path, "w", encoding="utf-8") as f:
         json.dump(workflow_data, f, indent=2, ensure_ascii=False)

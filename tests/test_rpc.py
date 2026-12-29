@@ -110,9 +110,13 @@ def test_diffusion_engine_rpc_propagation():
         assert kwargs["tensor_split"] == "50,50"
 
 
-def test_engine_binary_path_rpc_lookup(tmp_path):
+def test_engine_binary_path_rpc_lookup(tmp_path, monkeypatch):
     """Verify get_binary_path('rpc') searches RPC candidates correctly."""
-    with patch("shutil.which", return_value=str(tmp_path / "sd-cli-rpc")), \
+    # Engines installed on the test device must stay invisible.
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setattr("amv_diffusion.engine.TERMUX_PREFIX", str(tmp_path / "prefix"))
+    with patch("amv_diffusion.engine.get_engine_bin_dir", return_value=tmp_path / "bin"), \
+         patch("shutil.which", return_value=str(tmp_path / "sd-cli-rpc")), \
          patch("os.access", return_value=True):
         p = get_binary_path("rpc")
         assert p is not None

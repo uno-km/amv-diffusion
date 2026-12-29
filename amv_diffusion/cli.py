@@ -306,10 +306,8 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
                 temporal_chunking=getattr(args, "temporal_chunking", None),
                 tile_size=getattr(args, "tile_size", None),
                 temp_tile=getattr(args, "temp_tile", None),
-                full_accel=getattr(args, "full_accel", False),
-                kill_threshold=getattr(args, "kill_threshold", None),
-                swap_allowance=getattr(args, "swap_allowance", "auto"),
-                safe_budget=getattr(args, "safe_budget", 0.95),
+                # full_accel, kill_threshold, swap_allowance and safe_budget are used above. generate() forwards
+                # every name it does not know to the engine, which stops at an unknown option.
                 auto_provision=True
             )
             return 0 if res.path.exists() else 1
