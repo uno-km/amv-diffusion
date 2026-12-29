@@ -87,7 +87,7 @@ def test_generate_progress_callback(tmp_path):
     ]
 
     def fake_wait(timeout=None):
-        mock_out.write_text("png_data")
+        mock_out.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
         return 0
     mock_proc.wait = fake_wait
 
@@ -140,7 +140,7 @@ def test_generate_progress_file(tmp_path):
     ]
 
     def fake_wait(timeout=None):
-        mock_out.write_text("png_data")
+        mock_out.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
         return 0
     mock_proc.wait = fake_wait
 
@@ -182,7 +182,7 @@ def test_generate_stream(tmp_path):
     ]
 
     def fake_wait(timeout=None):
-        mock_out.write_text("png_data")
+        mock_out.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
         return 0
     mock_proc.wait = fake_wait
 

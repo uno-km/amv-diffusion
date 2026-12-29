@@ -155,3 +155,15 @@ def test_versions_agree():
     declared = [re.search(pattern, (ROOT / name).read_text(encoding="utf-8")).group(1) for name, pattern in (
         ("pyproject.toml", r'(?m)^version = "(.+)"'), ("setup.py", r'version="(.+?)"'), ("package.json", r'"version": "(.+?)"'))]
     assert set(declared) == {__version__}
+
+
+@pytest.mark.parametrize("body,length,status", [
+    (b"{}", "abc", 400), (b"{}", "-5", 400), (b"", "99999999999", 413),
+    (b"\xff\xfe", None, 400), (b"[" * 100000, None, 400), (b'{"n": ' + b"9" * 5000 + b"}", None, 400),
+    (b'{"prompt": ["a"]}', None, 400), (b'{"prompt": "a", "model": 5}', None, 400),
+])
+def test_unusable_bodies_get_an_answer(site, body, length, status):
+    connection = http.client.HTTPConnection("127.0.0.1", site[0], timeout=10)
+    connection.request("POST", "/api/generate", body, {"Content-Length": length} if length else {})
+    assert connection.getresponse().status == status
+    connection.close()

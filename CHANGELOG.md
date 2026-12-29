@@ -5,6 +5,9 @@
 
 ### Fixed
 - `instance start` of the component protocol says that there is no resident worker. It ended in a ValueError after it had noted the worker as running. `component doctor-lite` reports a missing engine; it always said that one was present.
+- The engine ends together with the program that started it: after Ctrl+C or a termination of the command line, the web server or a Node program it ran on for minutes and kept the memory.
+- An empty or unusable image file is an error. It was reported as a finished image.
+- Web server: requests with an unusable body or length get an error answer (the connection was closed without one), and 50 clients at once are answered. At the start it says that everyone on the network can use it.
 - The four built-in workflows (`amv-diffusion workflow`, web page) are part of the Python package. They were missing from the PyPI files, so the list was empty.
 
 ---

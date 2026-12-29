@@ -406,6 +406,9 @@ def _start_workflow_execution(body: Dict[str, Any], job_id: Optional[str] = None
     t.start()
 
 
+MAX_REQUEST_BYTES = 64 * 1024 * 1024  # workflows can hold images
+
+
 class DiffusionWebHandler(BaseHTTPRequestHandler):
     """Zero-dependency HTTP request handler for mobile client and REST APIs."""
 
@@ -483,7 +486,15 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
 
-        content_length = int(self.headers.get("Content-Length", 0))
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            content_length = -1
+        if content_length < 0 or content_length > MAX_REQUEST_BYTES:
+            self.close_connection = True
+            status, reason = (400, "A valid Content-Length is required") if content_length < 0 else (413, f"The limit is {MAX_REQUEST_BYTES} bytes")
+            self._send_json({"error": reason}, status)
+            return
         if self._is_foreign_origin():
             # Closing with unread data resets the connection, and the answer can get lost.
             self.rfile.read(max(0, min(content_length, 65536)))
@@ -495,12 +506,16 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
 
         try:
             body = json.loads(body_bytes.decode("utf-8")) if body_bytes else {}
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):  # also wrong UTF-8 and numbers of thousands of digits
             self._send_json({"error": "Malformed JSON payload"}, 400)
             return
         if not isinstance(body, dict):
             self._send_json({"error": "The payload must be a JSON object"}, 400)
             return
+        for name in ("prompt", "negative_prompt", "model"):
+            if body.get(name) is not None and not isinstance(body[name], str):
+                self._send_json({"error": f"'{name}' must be text"}, 400)
+                return
 
         if path == "/api/generate":
             self._handle_api_generate(body)
@@ -3353,6 +3368,11 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
         self.wfile.write(html.encode("utf-8"))
 
 
+class _WebServer(ThreadingHTTPServer):
+    request_queue_size = 128  # the default of 5 drops connections when many clients come at once
+    daemon_threads = True
+
+
 class DiffusionWebServer:
     """Production daemon wrapper for Termux Diffusion AmfyUI Mobile Server."""
 
@@ -3376,13 +3396,18 @@ class DiffusionWebServer:
                 pass
 
         ThreadingHTTPServer.allow_reuse_address = True
-        self.server = ThreadingHTTPServer((self.host, self.port), DiffusionWebHandler)
+        self.server = _WebServer((self.host, self.port), DiffusionWebHandler)
         actual_port = self.server.server_port
         logger.info("[DiffusionWebServer] AmfyUI Server live on http://%s:%d", self.host, actual_port)
         print(f"\n==================================================================")
         print(f"  AMEVA AmfyUI Mobile Studio Live (Galaxy S25/S21 Viewport)")
         print(f"  Local Device URL  : http://localhost:{actual_port}")
-        print(f"  Network / Tailscale: http://{self.host}:{actual_port}")
+        if self.host in ("127.0.0.1", "::1", "localhost"):
+            print("  Network            : off (this device only)")
+        else:
+            print(f"  Network / Tailscale: http://{self.host}:{actual_port}")
+            print("  There is no login: everyone on this network can start jobs and see the images.")
+            print("  For this device only: amv-diffusion web -H 127.0.0.1")
         print(f"==================================================================\n")
         sys.stdout.flush()
 

@@ -1795,6 +1795,19 @@ function generate(options) {
       cleanupWakeLock();
     };
     process.once('exit', onHostExit);
+    // The engine has its own process group and would go on alone after Ctrl+C or a termination.
+    const onSignal = (signal) => {
+      onHostExit();
+      removeHostHandlers();
+      // Without another handler the signal ends this program as usual.
+      if (process.listenerCount(signal) === 0) process.kill(process.pid, signal);
+    };
+    const hostSignals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+    for (const signal of hostSignals) process.on(signal, onSignal);
+    const removeHostHandlers = () => {
+      process.removeListener('exit', onHostExit);
+      for (const signal of hostSignals) process.removeListener(signal, onSignal);
+    };
 
     const timer = setTimeout(() => {
       safeKillProcess(proc);
@@ -1807,11 +1820,11 @@ function generate(options) {
     proc.on('close', (code) => {
       clearTimeout(timer);
       cleanupWakeLock();
-      process.removeListener('exit', onHostExit);
+      removeHostHandlers();
       if (onAbort && options.signal) {
         options.signal.removeEventListener('abort', onAbort);
       }
-      if (code === 0 && fs.existsSync(outPath)) {
+      if (code === 0 && isImageFile(outPath)) {
         const elapsedSec = (Date.now() - startTime) / 1000;
         let galleryPath = null;
         if (options.exportGallery !== false) {
@@ -1864,7 +1877,7 @@ function generate(options) {
     proc.on('error', (err) => {
       clearTimeout(timer);
       cleanupWakeLock();
-      process.removeListener('exit', onHostExit);
+      removeHostHandlers();
       if (onAbort && options.signal) {
         options.signal.removeEventListener('abort', onAbort);
       }
@@ -1887,6 +1900,23 @@ function generate(options) {
  * @param {string} [options.host='0.0.0.0'] Host interface to bind
  * @returns {ChildProcess} Spawned process instance
  */
+/** Whether the engine really wrote an image: a full disk leaves an empty or cut-off file. */
+function isImageFile(file) {
+  try {
+    const head = Buffer.alloc(8);
+    const fd = fs.openSync(file, 'r');
+    try {
+      if (fs.fstatSync(fd).size <= 8) return false;
+      fs.readSync(fd, head, 0, 8, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+    return head.toString('hex') === '89504e470d0a1a0a' || head.readUInt16BE(0) === 0xffd8 || head.toString('latin1', 0, 4) === 'RIFF';
+  } catch {
+    return false;
+  }
+}
+
 function launchAmfyUI(options = {}) {
   const port = options.port || 11553;
   const host = options.host || '0.0.0.0';

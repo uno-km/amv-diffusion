@@ -71,7 +71,7 @@ def test_generate_safe_mode_defaults():
         mock_popen.return_value = mock_proc
 
         # Call with keep_apps_alive=True
-        with patch.object(Path, "is_file", return_value=True):
+        with patch.object(Path, "is_file", return_value=True), patch("amv_diffusion.core._is_image_file", return_value=True):
             res = generate(
                 prompt="A safe mode test",
                 keep_apps_alive=True,

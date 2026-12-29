@@ -6,6 +6,7 @@
 
 import asyncio
 
+import ctypes
 import json
 
 import logging
@@ -494,6 +495,38 @@ class GenerationResult:
 
 import signal
 
+
+
+def _is_image_file(path: Path) -> bool:
+    """Whether the engine really wrote an image: a full disk leaves an empty or cut-off file."""
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(16)
+    except OSError:
+        return False
+    return len(head) > 8 and head.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8", b"RIFF"))
+
+
+def _engine_child_setup(parent_pid: int, lower_priority: bool) -> Callable[[], None]:
+    """What the engine process does before it starts: end together with this program, also after SIGKILL.
+
+    Without this the engine goes on alone for minutes and keeps the memory of the device. The signal is
+    tied to the thread that starts the engine; that thread also waits for it.
+    """
+    try:
+        prctl = ctypes.CDLL(None, use_errno=True).prctl
+    except (OSError, AttributeError):  # not Linux or Android
+        prctl = None
+
+    def setup() -> None:
+        if lower_priority:
+            os.nice(10)
+        if prctl is not None:
+            prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG
+            if os.getppid() != parent_pid:
+                os._exit(1)  # the program ended before the call above
+
+    return setup
 
 
 def _engine_process_group(pid: int) -> int:
@@ -2117,19 +2150,8 @@ def generate(
 
             }
 
-            if safe_mode and hasattr(os, "nice") and sys.platform != "win32":
-
-                def _demote_priority():
-
-                    try:
-
-                        os.nice(10)
-
-                    except Exception:
-
-                        pass
-
-                popen_kwargs["preexec_fn"] = _demote_priority
+            if sys.platform != "win32":
+                popen_kwargs["preexec_fn"] = _engine_child_setup(os.getpid(), lower_priority=safe_mode)
 
 
 
@@ -2539,12 +2561,12 @@ def generate(
 
     elapsed = time.time() - start_time
 
-    if not out_path.is_file():
+    if not _is_image_file(out_path):
 
         errors = _engine_error_lines(all_critical_logs)
 
         raise TermuxDiffusionError(
-            f"Engine finished but output file was not created at: {out_path}" + (f". Engine: {errors[0]}" if errors else "")
+            f"Engine finished but wrote no usable image at: {out_path}" + (f". Engine: {errors[0]}" if errors else "")
         )
 
 
