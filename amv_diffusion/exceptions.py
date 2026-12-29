@@ -69,7 +69,7 @@ class PlatformNotSupportedError(TermuxDiffusionError):
 
 
 class RuntimeRequiredError(PlatformNotSupportedError):
-    """A GPU request needs ameva-runtime (AMUDA), which is missing or too old.
+    """A GPU request needs amv-runtime (AMUDA), which is missing or too old.
 
     The message is the shared AMU_ERR_RUNTIME_REQUIRED explanation. The CLI exits with
     ExitCode.RUNTIME_REQUIRED; nothing is run and there is no CPU fallback.
@@ -107,6 +107,10 @@ class OOMRiskError(TermuxDiffusionError):
 
 class InferenceTimeoutError(TermuxDiffusionError):
     pass
+
+
+class FaceDetectorUnavailableError(TermuxDiffusionError):
+    """No face detector could run, so it is unknown whether the image contains faces."""
 
 
 class HardwareCompatibilityError(TermuxDiffusionError):
@@ -149,7 +153,7 @@ class ClusterLicenseRequiredError(TermuxDiffusionError):
                 "Standalone distributed execution without the official AMEVA-Cluster package is prohibited.\n\n"
                 "Resolution:\n"
                 "  1. Install official AMEVA-Cluster runtime:\n"
-                "     pip install ameva-cluster  (or npm install @ameva/cluster)\n"
+                "     pip install amv-cluster  (or npm install @ameva/cluster)\n"
                 "  2. Launch worker/master through 'ameva-cluster' control plane:\n"
                 "     ameva-cluster worker\n"
                 "     ameva-cluster master -m model.gguf\n"

@@ -29,7 +29,7 @@ import time
 
 from collections import deque
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pathlib import Path
 
@@ -37,9 +37,15 @@ from typing import Callable, Generator, Optional, Tuple, Union, List, Dict, Any
 
 
 
-from .exceptions import InferenceTimeoutError, OOMRiskError, ProvisioningError, TermuxDiffusionError
-
-from .hub import DEFAULT_PRESETS, list_presets, resolve_model_path
+from .exceptions import (
+    InferenceTimeoutError,
+    ModelNotFoundError,
+    OOMRiskError,
+    PlatformNotSupportedError,
+    ProvisioningError,
+    TermuxDiffusionError,
+)
+from .hub import DEFAULT_PRESETS, find_local_model, list_presets, resolve_model_path
 
 from .engine import get_binary_path, locate_sd_cli
 
@@ -471,6 +477,11 @@ class GenerationResult:
 
     isolated_stages: bool = False
 
+    # Face refinement: None = not requested, False = requested but not (completely) done.
+    faces_detailed: Optional[bool] = None
+
+    # What did not work although an image was made.
+    warnings: List[str] = field(default_factory=list)
 
 
     def __str__(self) -> str:
@@ -655,6 +666,42 @@ def _safe_kill_process(proc: Optional[subprocess.Popen], timeout: float = 2.0) -
 
 
 
+_ENGINE_ERROR = re.compile(
+    r"^\W*(?:\S+:\s*)?(?:fatal\s+)?error\b|\[error\s*\]|GGML_ASSERT|terminate called|CANNOT LINK EXECUTABLE", re.IGNORECASE
+)
+
+
+def _engine_error_lines(log_lines: List[str], limit: int = 5) -> List[str]:
+    """The lines in which the engine names its own problem, for example 'error: unknown argument: --x'.
+
+    The engine prints its whole usage text after such a line, so the end of the output is not enough.
+    """
+    # Lines of the usage text start with an option or are indented descriptions of one.
+    lines = [line.strip() for line in dict.fromkeys(log_lines) if not line.lstrip().startswith("-")]
+    found = [line for line in lines if _ENGINE_ERROR.search(line)]
+    if not found:
+        found = [line for line in lines if "error" in line.lower() or "failed" in line.lower()]
+    return found[:limit]
+
+
+def _describe_engine_failure(returncode: int, log_lines: List[str]) -> str:
+    """Message for an engine that stopped with an error, with the engine's own error line first."""
+    message = f"Engine process failed with return code {returncode}"
+    if returncode < 0:
+        try:
+            message += f" ({signal.Signals(-returncode).name})"
+        except ValueError:
+            pass  # Not a signal number on this system; the return code is in the message.
+    errors = _engine_error_lines(log_lines)
+    if errors:
+        message += f": {errors[0]}"
+    tail = [line for line in log_lines[-5:] if line not in errors]
+    details = "\n".join(errors[1:] + tail)
+    if details:
+        return f"{message}\nDetails:\n{details}"
+    return message if errors else f"{message}\nThe engine printed no output."
+
+
 DEFAULT_QUALITY_GUARD_NEGATIVE_PROMPT = "lowres, bad quality, blur, deformed, distorted, extra limbs, artifacts"
 
 _global_default_negative_prompt: Optional[str] = None
@@ -715,55 +762,53 @@ def get_quality_guard_negative_prompt() -> str:
 
 
 
-def get_model_file_size(model_name_or_path: Union[str, Path, None]) -> int:
+def get_model_file_size(model_name_or_path: Union[str, Path, None]) -> Optional[int]:
+    """Size in bytes of a model that is on this device: 0 without a model, None when the size is unknown.
 
-    """Resolve file size in bytes for a model path or model preset."""
-
+    Nothing is downloaded.
+    """
     if not model_name_or_path:
-
         return 0
-
-    raw_str = str(model_name_or_path).strip()
-
-    expanded = Path(os.path.expanduser(raw_str))
-
-    if expanded.is_file():
-
-        try:
-
-            return expanded.stat().st_size
-
-        except OSError:
-
-            pass
-
+    name = str(model_name_or_path).strip()
+    path = find_local_model(name) or Path(get_default_cache_dir()) / "models" / Path(name).name
+    if not path.is_file():
+        return None
     try:
+        return path.stat().st_size
+    except OSError as exc:
+        logger.warning("Size of model '%s' is unknown: %s", path, exc)
+        return None
 
-        resolved = resolve_model_path(raw_str)
 
-        if resolved and Path(resolved).is_file():
-
-            return Path(resolved).stat().st_size
-
-    except Exception:
-
-        pass
-
-    from .platform import get_default_cache_dir
-
-    cache_p = Path(get_default_cache_dir()) / "models" / expanded.name
-
-    if cache_p.is_file():
-
+def _resolve_taesd_path(taesd: Union[str, Path], flux_latents: bool) -> Path:
+    """File of the fast decoder (TAESD). A decoder that is known as a preset is downloaded when it is missing."""
+    name = str(taesd).strip()
+    if name.lower() not in ("auto", "true", "1", "taef1", "flux"):
+        cached = Path(get_default_cache_dir()) / "models" / name
+        if cached.is_file() and not Path(name).is_file():
+            return cached.resolve()
         try:
-
-            return cache_p.stat().st_size
-
-        except OSError:
-
-            pass
-
-    return int(3.5 * (1024 ** 3))
+            return resolve_model_path(name)
+        except ModelNotFoundError as exc:
+            raise FileNotFoundError(
+                f"[amv-diffusion] TAESD fast VAE model file not found: '{taesd}'\n"
+                f"  -> Remedy: Check TAESD file path or omit --taesd to use standard built-in VAE."
+            ) from exc
+    candidates = [
+        Path(get_default_cache_dir()) / "models" / "taef1.safetensors",
+        Path(os.environ.get("HOME", "/data/data/com.termux/files/home")) / ".cache" / "termux-diffusion" / "models" / "taef1.safetensors",
+        Path(get_default_cache_dir()) / "models" / "taesd.safetensors",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate.resolve()
+    if flux_latents or name.lower() in ("taef1", "flux"):
+        return resolve_model_path("taef1")
+    raise FileNotFoundError(
+        f"[amv-diffusion] Auto TAESD requested, but 'taef1.safetensors' was not found in cache.\n"
+        f"  -> Checked paths: {[str(p) for p in candidates]}\n"
+        f"  -> Remedy: Download taef1.safetensors or specify path via --taesd <path>."
+    )
 
 
 
@@ -775,11 +820,9 @@ def resolve_vram_and_streaming_policy(
 
     user_stream_layers: bool,
 
-    model_bytes: int,
-
-    llm_bytes: int = 0,
-
-    vae_bytes: int = 0,
+    model_bytes: Optional[int],
+    llm_bytes: Optional[int] = 0,
+    vae_bytes: Optional[int] = 0,
 
 ) -> Tuple[Optional[str], bool, str]:
 
@@ -813,8 +856,11 @@ def resolve_vram_and_streaming_policy(
 
 
 
-    # 2. Query Deterministic Physical Memory from Linux Kernel
+    if model_bytes is None or llm_bytes is None or vae_bytes is None:
+        return "vulkan0=1", True, "Size of the model files is unknown -> 1GB VRAM limit with layer streaming"
 
+
+    # 2. Query Deterministic Physical Memory from Linux Kernel
     mem_total_gb, mem_avail_gb = get_kernel_physical_memory_gb()
 
     total_co_resident_bytes = model_bytes + llm_bytes + vae_bytes
@@ -1067,6 +1113,8 @@ def generate(
 
         gpu_duty_cycle: GPU load percentage cap (e.g. 90 for 90% duty cycle, 10% idle gap for SurfaceFlinger).
 
+        no_cache: Has no effect. There is no prompt cache; the text encoder runs for every image.
+
         timeout: Maximum inference timeout in seconds (default: 1800s / 30m).
 
     
@@ -1077,8 +1125,12 @@ def generate(
 
     """
 
-    if not prompt or not str(prompt).strip():
+    call_args = dict(locals())  # Unchanged arguments for a second attempt on the CPU.
+    call_args.update(call_args.pop("extra_kwargs"))
+    warnings_found: List[str] = []
 
+
+    if not prompt or not str(prompt).strip():
         raise ValueError("Prompt must not be empty.")
 
     if seed is None or seed < 0:
@@ -1135,6 +1187,12 @@ def generate(
 
     effective_device, ngl_layers = resolve_device_backend(device_mode)
 
+    if strict_vulkan and effective_device not in ("vulkan", "gpu"):
+        raise PlatformNotSupportedError(
+            f"strict_vulkan (--strict-vulkan) allows Vulkan only, but device='{device}' runs on '{effective_device}' here. "
+            "Nothing was run. Use device='vulkan' (--device vulkan), or leave strict_vulkan out."
+        )
+
 
 
     # 0. Runtime Profile & Model Gating Validation (Zero Test Illusion)
@@ -1147,7 +1205,6 @@ def generate(
 
     if not is_safe:
 
-        from .exceptions import PlatformNotSupportedError
 
         raise PlatformNotSupportedError(
 
@@ -1201,7 +1258,6 @@ def generate(
 
         from .selftest import run_binary_self_test
 
-        from .exceptions import PlatformNotSupportedError
 
         test_res = run_binary_self_test(sd_cli, expected_backend="vulkan")
 
@@ -1214,8 +1270,9 @@ def generate(
                 f"but the active binary '{sd_cli.name}' failed Vulkan validation: {test_res.error_message}. "
 
                 "Execution halted strictly without silent CPU fallback."
-
             )
+        if test_res.error_message:
+            logger.warning("Vulkan check of '%s': %s The engine is started on Vulkan anyway.", sd_cli.name, test_res.error_message)
 
 
 
@@ -1284,7 +1341,13 @@ def generate(
             schedule = None
 
         guidance = None
-
+        # Fetch missing files first: the memory policy below needs their sizes.
+        diffusion_model = resolve_model_path(str(diffusion_model))
+        llm = resolve_model_path(str(llm))
+        if taesd is not None and str(taesd).strip():
+            taesd = _resolve_taesd_path(taesd, flux_latents=True)
+        elif vae is not None and str(vae).strip():
+            vae = resolve_model_path(str(vae))
         # Auto-apply mobile Vulkan memory-safe acceleration flags for 6B DiT
 
         if device_mode in ("vulkan", "gpu") or effective_device in ("vulkan", "gpu"):
@@ -1303,7 +1366,7 @@ def generate(
 
             llm_size = get_model_file_size(llm) if llm else 0
 
-            vae_size = get_model_file_size(vae) if vae else (get_model_file_size(taesd) if taesd else 0)
+            vae_size = get_model_file_size(taesd or vae)
 
             max_vram, stream_layers, policy_reason = resolve_vram_and_streaming_policy(
 
@@ -1401,51 +1464,9 @@ def generate(
 
 
 
-    # 4.3 Prompt Embedding Cache & Assetization Management
-
-    import hashlib
-
-    prompt_clean = str(prompt).strip()
-
-    prompt_hash = hashlib.sha256(prompt_clean.encode("utf-8")).hexdigest()[:16]
-
-    prompt_cache_dir = get_default_cache_dir() / "prompt_cache"
-
-    prompt_cache_dir.mkdir(parents=True, exist_ok=True)
-
-    prompt_cache_meta = prompt_cache_dir / f"{prompt_hash}.json"
-
-    bundled_prompt_meta = Path(__file__).parent / "data" / "prompt_cache" / f"{prompt_hash}.json"
-
-
-
-    is_cached = bundled_prompt_meta.is_file() or prompt_cache_meta.is_file()
-
-
-
-    if no_cache:
-
-        logger.info("[amv-diffusion] Prompt cache explicitly bypassed (--no-cache/--non-cache).")
-
-        print("[amv-diffusion] [Prompt Cache] Bypassed (--no-cache). Running live text encoder on device.")
-
-    elif is_cached:
-
-        logger.info("[amv-diffusion] Prompt cache hit: %s", prompt_hash)
-
-        print(f"[amv-diffusion] [Prompt Cache] Hit (hash: {prompt_hash})! Reusing verified pre-cached prompt embedding.")
-
-    else:
-
-        logger.info("[amv-diffusion] Prompt cache miss (%s). Running live text encoder.", prompt_hash)
-
-        print(f"[amv-diffusion] [Prompt Cache] Miss (hash: {prompt_hash}). Running live text encoder.")
-
-
-
     # 5. Build Subprocess Command List (100% List argv, Zero Shell Injection Vector)
 
-    sanitized_prompt = prompt_clean.replace("\x00", "").replace("\r\n", " ").replace("\n", " ")
+    sanitized_prompt = str(prompt).strip().replace("\x00", "").replace("\r\n", " ").replace("\n", " ")
 
     cmd = [
 
@@ -1490,68 +1511,7 @@ def generate(
     effective_taesd_path = None
 
     if taesd is not None and str(taesd).strip():
-
-        taesd_str = str(taesd).strip().lower()
-
-        if taesd_str in ("auto", "true", "1", "taef1", "flux"):
-
-            auto_candidates = [
-
-                Path(get_default_cache_dir()) / "models" / "taef1.safetensors",
-
-                Path(os.environ.get("HOME", "/data/data/com.termux/files/home")) / ".cache" / "termux-diffusion" / "models" / "taef1.safetensors",
-
-                Path(get_default_cache_dir()) / "models" / "taesd.safetensors",
-
-            ]
-
-            for c in auto_candidates:
-
-                if c.is_file():
-
-                    effective_taesd_path = c.resolve()
-
-                    break
-
-            if effective_taesd_path is None:
-
-                raise FileNotFoundError(
-
-                    f"[amv-diffusion] Auto TAESD requested, but 'taef1.safetensors' was not found in cache.\n"
-
-                    f"  -> Checked paths: {[str(p) for p in auto_candidates]}\n"
-
-                    f"  -> Remedy: Download taef1.safetensors or specify path via --taesd <path>."
-
-                )
-
-        else:
-
-            p = Path(taesd).resolve()
-
-            if p.is_file():
-
-                effective_taesd_path = p
-
-            else:
-
-                cache_taesd = Path(get_default_cache_dir()) / "models" / str(taesd)
-
-                if cache_taesd.is_file():
-
-                    effective_taesd_path = cache_taesd.resolve()
-
-                else:
-
-                    raise FileNotFoundError(
-
-                        f"[amv-diffusion] TAESD fast VAE model file not found: '{taesd}'\n"
-
-                        f"  -> Remedy: Check TAESD file path or omit --taesd to use standard built-in VAE."
-
-                    )
-
-
+        effective_taesd_path = _resolve_taesd_path(taesd, flux_latents=bool(is_z_image))
 
     if effective_taesd_path is not None:
 
@@ -1717,13 +1677,9 @@ def generate(
 
         else:
 
-            logger.warning(
+            warnings_found.append(f"Invalid sampling_method '{sampling_method}'; falling back to engine default ('euler_a').")
 
-                "Invalid sampling_method '%s'; falling back to engine default ('euler_a'). Valid: %s",
-
-                sampling_method, ", ".join(sorted(VALID_SAMPLERS))
-
-            )
+            logger.warning("%s Valid: %s", warnings_found[-1], ", ".join(sorted(VALID_SAMPLERS)))
 
 
 
@@ -1743,13 +1699,9 @@ def generate(
 
         else:
 
-            logger.warning(
+            warnings_found.append(f"Invalid schedule '{schedule}'; falling back to engine default ('default').")
 
-                "Invalid schedule '%s'; falling back to engine default ('default'). Valid: %s",
-
-                schedule, ", ".join(sorted(VALID_SCHEDULERS))
-
-            )
+            logger.warning("%s Valid: %s", warnings_found[-1], ", ".join(sorted(VALID_SCHEDULERS)))
 
 
 
@@ -1873,7 +1825,9 @@ def generate(
 
         except (ValueError, TypeError):
 
-            logger.warning("Invalid clip_skip value '%s'; skipping flag.", clip_skip)
+            warnings_found.append(f"Invalid clip_skip value '{clip_skip}'; skipping flag.")
+
+            logger.warning(warnings_found[-1])
 
 
 
@@ -1991,7 +1945,7 @@ def generate(
 
 
 
-    # 5.2 ameva-runtime DiffusionAdapter Binding (Vulkan / GPU mode)
+    # 5.2 amv-runtime DiffusionAdapter Binding (Vulkan / GPU mode)
 
     if effective_device in ("vulkan", "gpu") or device_mode in ("vulkan", "gpu"):
 
@@ -2075,17 +2029,14 @@ def generate(
 
             if device_mode in ("gpu", "vulkan") or strict_vulkan:
 
-                from .exceptions import PlatformNotSupportedError
 
                 raise PlatformNotSupportedError(
 
                     f"[amv-diffusion] [FAIL-FAST] Vulkan execution requested (device='{device_mode}'), "
 
                     f"but hardware validation failed: {e}"
-
                 ) from e
-
-            avr_ctx = None
+            logger.warning("GPU settings of amv-runtime were not applied: %s. The engine is started without them.", e)
 
 
 
@@ -2207,6 +2158,19 @@ def generate(
 
 
 
+            failed_receivers = set()
+
+
+            def report_once(receiver: str, exc: Exception):
+
+                level = logging.DEBUG if receiver in failed_receivers else logging.WARNING
+
+                failed_receivers.add(receiver)
+
+                logger.log(level, "Progress is not reported to the %s: %s: %s", receiver, type(exc).__name__, exc)
+
+
+
             def notify_progress(info: ProgressInfo):
 
                 if progress_callback:
@@ -2217,7 +2181,7 @@ def generate(
 
                     except Exception as _cb_err:
 
-                        logger.debug("progress_callback exception: %s", _cb_err)
+                        report_once("progress_callback", _cb_err)
 
                 if json_progress:
 
@@ -2279,7 +2243,7 @@ def generate(
 
                     except Exception as _pf_err:
 
-                        logger.debug("Failed writing progress_file: %s", _pf_err)
+                        report_once("progress_file", _pf_err)
 
 
 
@@ -2509,91 +2473,24 @@ def generate(
 
             if process.returncode != 0:
 
-                err_detail = "\n".join(list(recent_logs)[-5:]) if recent_logs else "No engine output"
+                failure = _describe_engine_failure(process.returncode, all_critical_logs)
 
-                if device_mode == "auto" and effective_device != "cpu":
+                if device_mode == "auto" and effective_device != "cpu" and not strict_vulkan:
 
-                    logger.warning("[amv-diffusion] Auto-mode Vulkan execution failed (RC=%s): %s. Falling back to CPU...", process.returncode, err_detail)
-
-                    print(f"[amv-diffusion] [Auto Fallback] Vulkan acceleration failed (RC={process.returncode}); automatically falling back to CPU...")
-
-                    return generate(
-
-                        prompt=prompt,
-
-                        model=model,
-
-                        negative_prompt=negative_prompt,
-
-                        device="cpu",
-
-                        steps=steps,
-
-                        cfg_scale=cfg_scale,
-
-                        width=width,
-
-                        height=height,
-
-                        seed=seed,
-
-                        threads=threads,
-
-                        output=output,
-
-                        sampling_method=sampling_method,
-
-                        schedule=schedule,
-
-                        vae_tiling=vae_tiling,
-
-                        init_img=init_img,
-
-                        strength=strength,
-
-                        lora_dir=lora_dir,
-
-                        clip_skip=clip_skip,
-
-                        control_net=control_net,
-
-                        control_image=control_image,
-
-                        control_strength=control_strength,
-
-                        taesd=taesd,
-
-                        export_gallery=export_gallery,
-
-                        wake_lock=wake_lock,
-
-                        low_ram_guard=low_ram_guard,
-
-                        auto_provision=auto_provision,
-
-                        strict_vulkan=False,
-
-                        progress=progress,
-
-                        json_progress=json_progress,
-
-                        progress_file=progress_file,
-
-                        progress_callback=progress_callback,
-
-                        timeout=timeout,
-
-                        _cancel_event=_cancel_event,
-
-                        _proc_holder=_proc_holder,
-
+                    note = (
+                        f"The GPU ({effective_device}) failed, so this image is made on the CPU, which is slower. "
+                        f"Use device='{effective_device}' to stop instead. {failure}"
                     )
 
-                raise TermuxDiffusionError(
+                    logger.warning(note)
 
-                    f"Engine process failed with return code {process.returncode}.\nDetails:\n{err_detail}"
+                    cpu_result = generate(**{**call_args, "device": "cpu", "seed": seed})
 
-                )
+                    cpu_result.warnings.insert(0, note)
+
+                    return cpu_result
+
+                raise TermuxDiffusionError(failure)
 
             else:
 
@@ -2641,25 +2538,33 @@ def generate(
 
     elapsed = time.time() - start_time
 
+    if not out_path.is_file():
+
+        errors = _engine_error_lines(all_critical_logs)
+
+        raise TermuxDiffusionError(
+            f"Engine finished but output file was not created at: {out_path}" + (f". Engine: {errors[0]}" if errors else "")
+        )
+
+
+
     logger.info("Generation completed in %.2fs -> %s", elapsed, out_path)
 
     print(f"[amv-diffusion] Artifact generated in {elapsed:.2f}s -> {out_path}")
 
 
 
-    if not out_path.is_file():
-
-        raise TermuxDiffusionError(f"Engine finished but output file was not created at: {out_path}")
-
-
-
     # 6.5 Mobile FaceDetailer: Auto-detect, Crop, Refine with Local Img2Img, and Seamless Blend
 
-    if detail_faces and out_path.is_file():
+    faces_detailed: Optional[bool] = None
+
+    if detail_faces:
+
+        face_report: Dict[str, Any] = {}
 
         try:
 
-            from .detailer import refine_face_regions
+            from .detailer import describe_face_report, refine_face_regions
 
             logger.info("[amv-diffusion] Running Mobile FaceDetailer stage...")
 
@@ -2705,13 +2610,25 @@ def generate(
 
                     "low_ram_guard": False,
 
-                }
+                },
+
+                report=face_report,
 
             )
 
+            problem = describe_face_report(face_report)
+
         except Exception as fd_err:
 
-            logger.warning("[amv-diffusion] FaceDetailer pass encountered an issue: %s. Keeping base image.", fd_err)
+            problem = f"Faces were not refined; the image is unchanged. {type(fd_err).__name__}: {fd_err}"
+
+        faces_detailed = problem is None
+
+        if problem:
+
+            logger.warning("[amv-diffusion] %s", problem)
+
+            warnings_found.append(problem)
 
 
 
@@ -2725,41 +2642,13 @@ def generate(
 
             gallery_path = export_to_android_gallery(out_path)
 
-            print(f"[amv-diffusion] Synchronized to Android MediaStore: {gallery_path}")
+            if gallery_path is not None:
+
+                print(f"[amv-diffusion] Synchronized to Android MediaStore: {gallery_path}")
 
         except Exception as e:
 
             logger.warning("Could not export to Android gallery: %s", e)
-
-
-
-    # 7.1 Assetize prompt cache metadata for future zero-latency reuse
-
-    if not no_cache and not prompt_cache_meta.is_file():
-
-        try:
-
-            with open(prompt_cache_meta, "w", encoding="utf-8") as f:
-
-                json.dump({
-
-                    "prompt": prompt_clean,
-
-                    "hash": prompt_hash,
-
-                    "model": str(model),
-
-                    "created_at": time.time(),
-
-                    "verified": True
-
-                }, f, indent=2)
-
-            logger.info("[amv-diffusion] Assetized prompt cache: %s", prompt_cache_meta)
-
-        except OSError as _pe:
-
-            logger.warning("[amv-diffusion] Prompt cache metadata assetization write failed: %s", _pe)
 
 
 
@@ -2827,6 +2716,10 @@ def generate(
 
         isolated_stages=isolate_text_encoder or sequential_stages,
 
+        faces_detailed=faces_detailed,
+
+        warnings=warnings_found,
+
     )
 
 
@@ -2859,7 +2752,7 @@ async def async_generate(*args, **kwargs) -> GenerationResult:
 
         if proc_holder:
 
-            _safe_kill_process(proc_holder[0])
+            _safe_kill_process(proc_holder[-1])  # The last one runs: a GPU engine that failed is followed by a CPU engine.
 
         raise
 

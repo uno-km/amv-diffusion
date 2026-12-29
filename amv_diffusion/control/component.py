@@ -48,9 +48,8 @@ class DiffusionControl(ComponentControl):
         self._heartbeat = DiffusionStatusWriter(self)
 
     def _get_version(self) -> str:
-        try:
-            from amv_diffusion import __version__; return __version__
-        except Exception: return "1.3.2"
+        from amv_diffusion._version import __version__
+        return __version__
 
     def component_info(self) -> dict:
         info = ComponentInfo(
@@ -189,6 +188,7 @@ class DiffusionControl(ComponentControl):
             result = run_doctor()
             lite["full_doctor"] = result if isinstance(result, dict) else {"output": str(result)}
         except Exception as e:
+            log_stderr(f"[diffusion] doctor failed: {type(e).__name__}: {e}")
             lite["doctor_error"] = str(e)
         lite["doctor_level"] = "full"
         return lite

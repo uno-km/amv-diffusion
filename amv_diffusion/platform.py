@@ -114,7 +114,7 @@ def get_clean_execution_env(
     return env
 
 
-# [B방안] Platform SSOT: ameva-runtime.platform 에서 공유 구현을 가져옵니다.
+# [B방안] Platform SSOT: amv-runtime.platform 에서 공유 구현을 가져옵니다.
 try:
     from ameva_runtime.vulkan.platform import is_termux as _ameva_is_termux
     _AMEVA_PLATFORM_AVAILABLE = True
@@ -125,7 +125,7 @@ except ImportError:
 def is_android_termux() -> bool:
     """Check whether the current runtime environment is native Android Termux.
 
-    [B방안] ameva-runtime.platform.is_termux() 를 SSOT 로 사용하며,
+    [B방안] amv-runtime.platform.is_termux() 를 SSOT 로 사용하며,
     미설치 환경에서는 인라인 구현으로 안전하게 폴백합니다.
     """
     if _AMEVA_PLATFORM_AVAILABLE:
@@ -167,7 +167,7 @@ def get_galaxy_gallery_dir() -> Path:
             p.mkdir(parents=True, exist_ok=True)
             return p
         except Exception as _e:
-            logger.debug("[platform] custom output dir failed: %s", _e)
+            logger.warning("The chosen output folder '%s' cannot be used, so another one is used: %s", p, _e)
 
     # 1. Primary: Samsung Galaxy Internal Storage DCIM/TermuxDiffusion
     termux_dcim = Path.home() / "storage" / "dcim" / "TermuxDiffusion"

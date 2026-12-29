@@ -56,9 +56,9 @@ if [ "${IS_TERMUX}" = "true" ] && command -v pkg >/dev/null 2>&1; then
 fi
 
 # 4. Install Python & Node.js Core Packages
-echo "-> Installing Python packages (ameva-runtime, amv-diffusion)..."
+echo "-> Installing Python packages (amv-runtime, amv-diffusion)..."
 python -m pip install setuptools wheel
-python -m pip install --upgrade ameva-runtime amv-diffusion
+python -m pip install --upgrade amv-runtime amv-diffusion
 
 if command -v npm >/dev/null 2>&1; then
     echo "-> Installing Node.js CLI (amv-diffusion)..."

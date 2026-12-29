@@ -194,7 +194,7 @@ def fetch_prebuilt_binary(
                         if omp_so.is_file() and is_valid_elf(omp_so):
                             break
                     except Exception as o_err:
-                        logger.debug("OpenMP download candidate failed from %s: %s", o_url, o_err)
+                        logger.warning("OpenMP library not installed from %s: %s", o_url, o_err)
 
             if omp_so.is_file():
                 try:
@@ -216,7 +216,7 @@ def fetch_prebuilt_binary(
                         downloaded = True
                         break
                     except Exception as dl_err:
-                        logger.debug("CPU prebuilt download candidate failed from %s: %s", pkg_url, dl_err)
+                        logger.warning("CPU engine not installed from %s: %s", pkg_url, dl_err)
 
                 if downloaded and tar_dest.is_file():
                     import tarfile
@@ -238,14 +238,17 @@ def fetch_prebuilt_binary(
 
                     shutil.rmtree(staging_dir, ignore_errors=True)
 
-            if cpu_bin.is_file() and is_valid_elf(cpu_bin) and run_binary_self_test(cpu_bin, expected_backend="cpu").stage1_load_passed:
-                active = activate_binary(bin_dir, "sd-cli-cpu")
-                print("[amv-diffusion] Fast-Track: Prebuilt CPU Baseline binary validated and activated.")
-                return active
+            if cpu_bin.is_file() and is_valid_elf(cpu_bin):
+                check = run_binary_self_test(cpu_bin, expected_backend="cpu")
+                if check.stage1_load_passed:
+                    active = activate_binary(bin_dir, "sd-cli-cpu")
+                    print("[amv-diffusion] Fast-Track: Prebuilt CPU Baseline binary validated and activated.")
+                    return active
+                logger.warning("The CPU engine was installed, but it does not start: %s", check.error_message)
         except ProvisioningError:
             raise
         except Exception as exc:
-            logger.debug("CPU prebuilt attempt failed: %s", exc)
+            logger.warning("CPU engine not installed: %s: %s", type(exc).__name__, exc)
 
     return None
 
@@ -468,30 +471,7 @@ def provision_engine(
     os.replace(temp_bin, target_bin)
 
     print(f"[amv-diffusion] Engine provisioned successfully at: {target_bin}")
-    install_auxiliary_assets()
     return target_bin.resolve()
-
-
-def install_auxiliary_assets() -> None:
-    """Assetize and deploy pre-cached prompt embeddings and auxiliary models into user cache."""
-    cache_root = get_default_cache_dir()
-    prompt_cache_target = cache_root / "prompt_cache"
-    prompt_cache_target.mkdir(parents=True, exist_ok=True)
-
-    bundled_prompts = Path(__file__).parent / "data" / "prompt_cache"
-    if bundled_prompts.is_dir():
-        copied_count = 0
-        for asset in bundled_prompts.iterdir():
-            if asset.is_file():
-                dest = prompt_cache_target / asset.name
-                if not dest.exists():
-                    shutil.copy2(asset, dest)
-                    copied_count += 1
-                    logger.info("[amv-diffusion] Assetized prompt cache entry: %s", asset.name)
-        if copied_count > 0:
-            print(f"[amv-diffusion] Deployed {copied_count} bundled prompt cache asset(s).")
-
-    print(f"[amv-diffusion] Prompt cache assets initialized at: {prompt_cache_target}")
 
 
 # Re-export diagnostic utilities from .doctor for backward compatibility

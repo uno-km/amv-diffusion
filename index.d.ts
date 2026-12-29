@@ -150,6 +150,7 @@ export interface GenerateOptions {
   paramsBackend?: string;
   vaeFormat?: 'auto' | 'flux' | 'sd3' | 'flux2' | 'wan' | string;
   strictVulkan?: boolean;
+  /** @deprecated No effect: there is no prompt cache. */
   noCache?: boolean;
   exportGallery?: boolean;
   wakeLock?: boolean;

@@ -1,3 +1,33 @@
+# v3.0.5 — errors, warnings and unknown values are reported as they are
+
+### Fixed
+- `--preset z-image-turbo` stopped with a missing file on a new installation. The model, its text encoder and its decoder (VAE, or TAESD with `--fast-vae`) are downloaded when they are not there. Other presets of the command line also start with an empty model folder.
+- When the GPU failed and the image was made on the CPU instead, several settings were lost (for example guidance, flow shift, LoRA folder and extra options). The second attempt uses the same settings and the same seed, and the result has a warning. There is no second attempt when the GPU was requested (`--device vulkan` or `gpu`, `strict_vulkan`): the run ends with an error.
+- `strict_vulkan` was ignored when the CPU had been selected. This is an error now.
+- The error line of the engine is part of the exception and of the command line output, in Python and in Node. Before, only the end of the engine's help text was shown.
+- `pip install "amv-diffusion[gpu]"` did not install `amv-device-sdk`, so a GPU request still failed.
+- `resolveDeviceBackend('opencl')` in Node failed with a ReferenceError.
+- Workflows: a value that is not a usable number was replaced by a default without a message. It is an error now that names the node, the field and the value. The values of `KSamplerAdvanced` are read from their own positions.
+- `detail_faces` reported success when no face detector was installed or the refinement had failed. The result has `faces_detailed` and `warnings`, which the command line, the web page and workflows also show.
+- The self-test always reported its calculation stage as passed. It uses the GPU calculation of amv-runtime now and reports "skipped" when none was run.
+- Cancelling `async_generate()` during the second attempt on the CPU stops the engine that is running.
+- The npm package 3.0.4 contained files with Windows line endings, also `bin/cli.js`. Scripts and program files have Unix line endings.
+- Failed downloads of the engine, unusable output folders, skipped GPU settings and failing progress receivers are logged with their cause.
+
+### Changed
+- There is no prompt cache, and there was none: the messages about cache hits and "verified" prompts had no effect on the generation and are removed. `--no-cache` is still accepted and does nothing.
+- Values that could not be measured or are not known are `None` in Python and empty on the web page: model size, memory, CPU load, and time, device, steps and seed of older images. Before, they were 0 or invented. Code that calculates with these values has to check for `None`.
+- `--safe-budget` and `--swap-allowance` had no effect. The command line now warns when the model files need more memory than these two values allow. The run starts in any case.
+- Messages name the current packages (`amv-runtime`, `amv-device-sdk`, `amv-component-sdk`, `amv-cluster`). Import names, folders and environment variables are unchanged.
+- The version is defined in one place for the web server, the component information and downloads; a test compares the package files.
+
+### Known limits
+- This version was tested on a PC with a simulated engine. The engine files are unchanged.
+- Workflows still ignore some settings of the sampler nodes: `denoise`, `batch_size` above 1, and start and end step.
+- `--fast-vae` without a path prefers the decoder for FLUX and Z-Image models (`taef1`), also for Stable Diffusion 1.5. Give the path of a `taesd.safetensors` file for those models.
+
+---
+
 # v3.0.4 — security fix for the web interface; new installations generate images again
 
 ### Security

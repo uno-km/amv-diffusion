@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
-"""Unit tests for prompt cache assetization and --no-cache bypass protocol."""
+"""There is no prompt cache: nothing may claim one, and --no-cache is accepted without effect."""
 
 import os
 import shutil
@@ -10,23 +10,13 @@ from pathlib import Path
 from unittest.mock import patch, MagicMock
 
 from amv_diffusion.core import generate
-from amv_diffusion.installer import install_auxiliary_assets
+
 from amv_diffusion.cli import main
 
 
-def test_auxiliary_assets_deployment(tmp_path):
-    """Verify bundled prompt cache files are correctly assetized and deployed."""
-    with patch("amv_diffusion.installer.get_default_cache_dir", return_value=tmp_path):
-        install_auxiliary_assets()
-        target_dir = tmp_path / "prompt_cache"
-        assert target_dir.is_dir()
-        deployed_files = list(target_dir.glob("*.json"))
-        assert len(deployed_files) >= 1
-        assert (target_dir / "108a7149c4e70550.json").is_file()
-
-
-def test_prompt_cache_bypass_flag(tmp_path):
-    """Verify that no_cache=True explicitly bypasses pre-cached prompt embedding."""
+@pytest.mark.parametrize("no_cache", [True, False])
+def test_no_prompt_cache_is_claimed_or_written(tmp_path, capsys, no_cache):
+    """Earlier versions printed a cache hit for this prompt and stored it as 'verified', without any effect."""
     dummy_output = tmp_path / "out.png"
     dummy_model = tmp_path / "model.gguf"
     dummy_model.write_bytes(b"GGUF" + b"\x00" * 64)
@@ -47,26 +37,15 @@ def test_prompt_cache_bypass_flag(tmp_path):
          patch("subprocess.Popen", return_value=mock_proc), \
          patch("amv_diffusion.platform.get_default_cache_dir", return_value=tmp_path):
 
-        # 1. Run with no_cache=True
         res = generate(
             "A cinematic photo of a neon cybernetic tiger walking in Seoul street at night",
             model=str(dummy_model),
             output=dummy_output,
-            no_cache=True
+            no_cache=no_cache
         )
-        assert res.path.exists()
-        cache_meta = tmp_path / "prompt_cache" / "108a7149c4e70550.json"
-        assert not cache_meta.exists()
-
-        # 2. Run with no_cache=False
-        res2 = generate(
-            "A cinematic photo of a neon cybernetic tiger walking in Seoul street at night",
-            model=str(dummy_model),
-            output=dummy_output,
-            no_cache=False
-        )
-        assert res2.path.exists()
-        assert cache_meta.exists()
+    assert res.path.exists()
+    assert "cache" not in capsys.readouterr().out.replace(str(tmp_path), "").lower()
+    assert not (tmp_path / "prompt_cache").exists()
 
 
 def test_cli_no_cache_and_non_cache_arguments():

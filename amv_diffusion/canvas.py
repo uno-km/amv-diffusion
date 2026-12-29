@@ -38,17 +38,20 @@ class CanvasProfilingResult:
     latency_ms: float
     input_resolution: Tuple[int, int]
     output_resolution: Tuple[int, int]
-    peak_rss_mb: float = 0.0
-    rss_delta_mb: float = 0.0
+    peak_rss_mb: Optional[float] = None  # None = not measured
+    rss_delta_mb: Optional[float] = None
     device: str = "cpu"
     metadata: Dict[str, Any] = field(default_factory=dict)
 
     def summary(self) -> str:
+        ram = "RAM: not measured"
+        if self.peak_rss_mb is not None and self.rss_delta_mb is not None:
+            ram = f"RAM Delta: {self.rss_delta_mb:+.1f}MB (Peak: {self.peak_rss_mb:.1f}MB)"
         return (
             f"[{self.operation.upper()}] Latency: {self.latency_ms:.1f}ms | "
             f"Res: {self.input_resolution[0]}x{self.input_resolution[1]} -> "
             f"{self.output_resolution[0]}x{self.output_resolution[1]} | "
-            f"RAM Delta: {self.rss_delta_mb:+.1f}MB (Peak: {self.peak_rss_mb:.1f}MB) | "
+            f"{ram} | "
             f"Device: {self.device}"
         )
 
@@ -60,8 +63,15 @@ def _require_imaging() -> None:
         ) from _IMPORT_ERROR
 
 
-def _get_process_rss_mb() -> float:
-    """Read current process RSS in MB deterministically from /proc/self/statm or psutil."""
+def _memory_use(rss_before: Optional[float], rss_after: Optional[float]) -> Dict[str, Optional[float]]:
+    """Memory fields of the profile; both are None when one of the values could not be measured."""
+    if rss_before is None or rss_after is None:
+        return {"peak_rss_mb": None, "rss_delta_mb": None}
+    return {"peak_rss_mb": max(rss_before, rss_after), "rss_delta_mb": round(rss_after - rss_before, 2)}
+
+
+def _get_process_rss_mb() -> Optional[float]:
+    """Memory of this process in MB from /proc/self/statm or psutil, or None when neither works."""
     statm_path = Path("/proc/self/statm")
     if statm_path.exists():
         try:
@@ -69,13 +79,14 @@ def _get_process_rss_mb() -> float:
                 parts = f.readline().split()
                 if len(parts) >= 2:
                     return round((int(parts[1]) * 4096) / (1024 * 1024), 2)
-        except Exception:
-            pass
+        except (OSError, ValueError) as exc:
+            logger.debug("/proc/self/statm is not readable: %s", exc)
     try:
         import psutil
         return round(psutil.Process().memory_info().rss / (1024 * 1024), 2)
-    except Exception:
-        return 0.0
+    except Exception as exc:
+        logger.debug("Process memory is not measurable here: %s", exc)
+        return None
 
 
 # ── 1. Magic Eraser (Object Removal & Infill) ────────────────────────────────
@@ -149,8 +160,7 @@ def magic_eraser(
         latency_ms=latency_ms,
         input_resolution=(w, h),
         output_resolution=(w, h),
-        peak_rss_mb=max(rss_before, rss_after),
-        rss_delta_mb=round(rss_after - rss_before, 2),
+        **_memory_use(rss_before, rss_after),
         device="cpu",
         metadata={"feather_radius": feather_radius, "iterations": iterations},
     )
@@ -220,8 +230,7 @@ def magic_grab(
         latency_ms=latency_ms,
         input_resolution=(w, h),
         output_resolution=(w, h),
-        peak_rss_mb=max(rss_before, rss_after),
-        rss_delta_mb=round(rss_after - rss_before, 2),
+        **_memory_use(rss_before, rss_after),
         device="cpu",
         metadata={"bbox": bbox, "tolerance": tolerance},
     )
@@ -288,8 +297,7 @@ def magic_expand(
         latency_ms=latency_ms,
         input_resolution=(src_w, src_h),
         output_resolution=(target_width, target_height),
-        peak_rss_mb=max(rss_before, rss_after),
-        rss_delta_mb=round(rss_after - rss_before, 2),
+        **_memory_use(rss_before, rss_after),
         device="cpu",
         metadata={"fill_mode": fill_mode, "scale": round(scale, 3)},
     )
@@ -375,8 +383,7 @@ def decompose_layers(
         latency_ms=latency_ms,
         input_resolution=(w, h),
         output_resolution=(w, h),
-        peak_rss_mb=max(rss_before, rss_after),
-        rss_delta_mb=round(rss_after - rss_before, 2),
+        **_memory_use(rss_before, rss_after),
         device="cpu",
         metadata={"output_dir": str(out_path), "layers_count": len(manifest["layers"])},
     )

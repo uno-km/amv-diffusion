@@ -16,6 +16,7 @@ const { spawn, spawnSync } = require('child_process');
 const { EventEmitter } = require('events');
 const https = require('https');
 const crypto = require('crypto');
+const { version: PACKAGE_VERSION } = require('./package.json');
 
 const DEFAULT_PRESETS = {
   'z-image-turbo': {
@@ -581,6 +582,7 @@ function resolveDeviceBackend(requestedDevice) {
   }
 
   if (req === 'opencl') {
+    const profile = detectHardwareProfile();
     if (profile.openclAvailable) {
       return { effectiveDevice: 'opencl', nglLayers: 32 };
     }
@@ -596,6 +598,15 @@ function resolveDeviceBackend(requestedDevice) {
   }
 
   throw new Error(`[amv-diffusion] Unknown computing device '${requestedDevice}'. Supported: 'auto', 'cpu', 'vulkan', 'opencl'.`);
+}
+
+const ENGINE_ERROR_RE = /^\W*(?:\S+:\s*)?(?:fatal\s+)?error\b|\[error\s*\]|GGML_ASSERT|terminate called|CANNOT LINK EXECUTABLE/i;
+
+/** Message for an engine that stopped with an error, with the engine's own error line first. */
+function describeEngineFailure(code, engineErrors, stderrText) {
+  const detail = stderrText.trim() ? `\nDetails: ${stderrText.trim().slice(-500)}` : '';
+  const cause = engineErrors.length ? `: ${engineErrors.join('\n')}` : '.';
+  return `Engine failed with exit code ${code}${cause}${detail}`;
 }
 
 function getSdCliGpuArgs(device, ngl) {
@@ -827,7 +838,7 @@ async function downloadModel(modelNameOrUrl, options = {}) {
       if (++redirectCount > 10) {
         return reject(new Error(`Too many HTTP redirects (exceeded limit of 10) while downloading: ${downloadUrl}`));
       }
-      const headers = { 'User-Agent': 'amv-diffusion-node/1.1.0' };
+      const headers = { 'User-Agent': `amv-diffusion-node/${PACKAGE_VERSION}` };
       let existingBytes = 0;
 
       if (fs.existsSync(tempPath)) {
@@ -1706,8 +1717,21 @@ function generate(options) {
       options.signal.addEventListener('abort', onAbort, { once: true });
     }
 
+    // The engine names its problem first and prints its whole usage text after it.
+    const engineErrors = [];
+    const partialLine = { stdout: '', stderr: '' };
+    const collectEngineErrors = (text, stream) => {
+      const lines = (partialLine[stream] + text).split(/[\r\n]+/);
+      partialLine[stream] = lines.pop().slice(-1000);
+      for (const line of lines) {
+        const cleaned = line.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '').trim();
+        if (engineErrors.length < 5 && ENGINE_ERROR_RE.test(cleaned)) engineErrors.push(cleaned);
+      }
+    };
+
     let stdoutRemainder = '';
     proc.stdout.on('data', (d) => {
+      collectEngineErrors(d.toString(), 'stdout');
       const str = stdoutRemainder + d.toString();
       const segments = str.split(/[\r\n]+/);
       stdoutRemainder = segments.pop();
@@ -1753,6 +1777,7 @@ function generate(options) {
     // Drain stderr stream continuously to prevent 64KB OS pipe buffer deadlock while capping memory buffer to 10KB
     proc.stderr.on('data', (d) => {
       const str = d.toString();
+      collectEngineErrors(str, 'stderr');
       stderrBuffer += str;
       if (stderrBuffer.length > 10240) {
         stderrBuffer = stderrBuffer.slice(-10240);
@@ -1825,8 +1850,9 @@ function generate(options) {
         job.emit('done', result);
         resolve(result);
       } else {
-        const detail = stderrBuffer.trim() ? `\nDetails: ${stderrBuffer.trim().slice(-500)}` : '';
-        const err = new Error(`Engine failed with exit code ${code}.${detail}`);
+        collectEngineErrors('\n', 'stdout'); // Last line without a line break
+        collectEngineErrors('\n', 'stderr');
+        const err = new Error(describeEngineFailure(code, engineErrors, stderrBuffer));
         job.emit('error', err);
         reject(err);
       }

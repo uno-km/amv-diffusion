@@ -54,14 +54,16 @@ def test_auto_without_runtime_uses_cpu_and_says_so(capsys):
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "GPU not used" in captured.err
-    assert "pip install ameva-runtime" in captured.err
+    assert "pip install amv-runtime" in captured.err
 
 
 def test_missing_sdk_is_an_explicit_error_not_a_fallback():
     with patch.dict(sys.modules, {"ameva_device": None}):
         with pytest.raises(RuntimeRequiredError) as info:
             hardware.resolve_device_backend("gpu")
-    assert "ameva-device-sdk" in str(info.value)
+    assert "amv-device-sdk" in str(info.value)
+    assert "ameva-" not in str(info.value)
+    assert 'pip install "amv-diffusion[gpu]"' in str(info.value)
     assert "no CPU fallback was used" in str(info.value)
 
 

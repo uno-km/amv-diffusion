@@ -1,6 +1,6 @@
 {
   "name": "amv-diffusion",
-  "version": "3.0.4",
+  "version": "3.0.5",
   "description": "AmfyUI (ComfyUI Mobile DAG Studio) & Z-Image Turbo (6.0B DiT) On-Device Diffusion Runtime for Android Termux",
   "main": "index.js",
   "types": "index.d.ts",

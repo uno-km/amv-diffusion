@@ -6,6 +6,7 @@
 import json
 import logging
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
@@ -23,18 +24,24 @@ class SafeMemoryAssessment:
     allowed_swap_mb: float
     recommended_tile_size: int
     recommended_temp_tile: int
+    measured: bool = True  # False: /proc/meminfo is not readable and the memory values are assumed
+
+    @property
+    def limit_mb(self) -> float:
+        """Memory that the budget and the allowed swap give together."""
+        return round(self.safe_budget_mb + self.allowed_swap_mb, 1)
 
     def summary(self) -> str:
         return (
             f"MemAvail={self.mem_available_mb:.1f}MB, "
-            f"SafeBudget(95%)={self.safe_budget_mb:.1f}MB, "
+            f"SafeBudget={self.safe_budget_mb:.1f}MB, "
             f"AllowedSwap={self.allowed_swap_mb:.1f}MB, "
             f"Tiling={self.recommended_tile_size}px (temp={self.recommended_temp_tile}f)"
         )
 
 
-def parse_meminfo_metrics() -> Tuple[float, float, float, float]:
-    """Parse MemTotal, MemAvailable, SwapTotal, SwapFree deterministically from /proc/meminfo in MB."""
+def _read_meminfo() -> Optional[Tuple[float, float, float, float]]:
+    """MemTotal, MemAvailable, SwapTotal and SwapFree in MB from /proc/meminfo, or None."""
     meminfo = Path("/proc/meminfo")
     total_mb = avail_mb = swap_tot_mb = swap_free_mb = 0.0
 
@@ -57,19 +64,27 @@ def parse_meminfo_metrics() -> Tuple[float, float, float, float]:
         except Exception as e:
             logger.warning("Failed parsing /proc/meminfo: %s", e)
 
-    # Conservative fallback if /proc/meminfo is inaccessible (e.g. non-Linux/testing)
     if avail_mb == 0.0:
-        total_mb, avail_mb = 4096.0, 2048.0
-
+        return None
     return round(total_mb, 1), round(avail_mb, 1), round(swap_tot_mb, 1), round(swap_free_mb, 1)
+
+
+def parse_meminfo_metrics() -> Tuple[float, float, float, float]:
+    """Memory in MB from /proc/meminfo; without it (e.g. on Windows) the values of a small device are assumed."""
+    return _read_meminfo() or (4096.0, 2048.0, 0.0, 0.0)
 
 
 def evaluate_safe_memory_budget(
     safe_margin: float = 0.95,
     swap_allowance: str = "auto"
 ) -> SafeMemoryAssessment:
-    """Evaluate 95% safe budget (5% OS reserve) and dynamic VAE tiling bounds."""
-    tot, avail, s_tot, s_free = parse_meminfo_metrics()
+    """Memory budget (safe_margin of the available memory, plus allowed swap) and VAE tiling bounds.
+
+    Raises:
+        ValueError: swap_allowance is not 'auto', a number of MB, or a size such as '1G' or '512M'.
+    """
+    measured = _read_meminfo()
+    tot, avail, s_tot, s_free = measured or parse_meminfo_metrics()
     safe_budget = round(avail * safe_margin, 1)
 
     # 스왑 허용치 계산
@@ -77,14 +92,11 @@ def evaluate_safe_memory_budget(
     s_lower = str(swap_allowance).strip().lower()
     if s_lower == "auto":
         allowed_swap = round(s_free * 0.5, 1)
-    elif s_lower.endswith(("g", "gb")):
-        num_str = s_lower.rstrip("gb")
-        allowed_swap = round(float(num_str) * 1024.0, 1)
-    elif s_lower.endswith(("m", "mb")):
-        num_str = s_lower.rstrip("mb")
-        allowed_swap = round(float(num_str), 1)
-    elif s_lower.isdigit():
-        allowed_swap = round(float(s_lower), 1)
+    else:
+        size = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(g|gb|m|mb)?", s_lower)
+        if size is None:
+            raise ValueError(f"swap allowance '{swap_allowance}' is not 'auto', a number of MB, or a size such as '1G'")
+        allowed_swap = round(float(size.group(1)) * (1024.0 if (size.group(2) or "").startswith("g") else 1.0), 1)
 
     # VAE 타일링 권장치 산출 (메모리 가용량에 따른 자동 Graceful Degradation)
     if safe_budget >= 3072.0:
@@ -106,6 +118,7 @@ def evaluate_safe_memory_budget(
         allowed_swap_mb=allowed_swap,
         recommended_tile_size=tile_size,
         recommended_temp_tile=temp_tile,
+        measured=measured is not None,
     )
 
 

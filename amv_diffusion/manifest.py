@@ -65,7 +65,7 @@ class ReleaseManifest:
         if schema_ver != MANIFEST_SCHEMA_VERSION:
             raise ManifestError(f"E_MANIFEST_SCHEMA: Unsupported manifest schema version {schema_ver}")
 
-        pkg_ver = data.get("package_version", "1.2.0")
+        pkg_ver = data.get("package_version", "")
         release_id = data.get("release_id", "")
         channel = data.get("channel", "stable")
 

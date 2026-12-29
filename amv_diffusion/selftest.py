@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Uno Kim / AMEVA Foundation. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0 OR Commercial-License
-"""4-stage binary self-test, execution validation, and backend compute probing."""
+"""Self-test of the engine: start of the binary, GPU probe, and a calculation on the GPU where that is possible."""
 
 import logging
 import os
@@ -9,7 +9,7 @@ import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from .exceptions import TermuxDiffusionError
 
@@ -20,7 +20,8 @@ logger = logging.getLogger("amv_diffusion.selftest")
 class SelfTestResult:
     stage1_load_passed: bool = False
     stage2_probe_passed: bool = False
-    stage3_compute_passed: bool = False
+    stage3_compute_passed: Optional[bool] = None  # None = not tested; the reason is in stage3_note
+    stage3_note: str = ""
     backend: str = "cpu"
     error_code: Optional[str] = None
     error_message: str = ""
@@ -54,13 +55,31 @@ def check_dynamic_library_dependencies(binary_path: Path) -> Tuple[bool, List[st
 
 _SELF_TEST_CACHE: Dict[Tuple[str, str], SelfTestResult] = {}
 
+# Stages of the amv-runtime doctor that calculate on the GPU and compare the numbers.
+_COMPUTE_STAGES = (9, 10)
+
+
+def _compute_stage(report: Any) -> Tuple[Optional[bool], str]:
+    """Outcome of the matrix multiplication that amv-runtime runs on the GPU: passed, failed, or None = not run."""
+    stages = [s for s in getattr(report, "stages", None) or [] if s.stage_id in _COMPUTE_STAGES]
+    for stage in stages:
+        if stage.result == "FAIL":
+            return False, f"{stage.stage_name}: {stage.detail_message}"
+    if len(stages) == len(_COMPUTE_STAGES) and all(s.result == "PASS" for s in stages):
+        return True, stages[-1].detail_message
+    return None, stages[0].detail_message if stages else "amv-runtime reported no calculation on the GPU"
+
 
 def run_binary_self_test(
     binary_path: Path,
     expected_backend: str = "vulkan",
     timeout_sec: float = 10.0
 ) -> SelfTestResult:
-    """Execute 4-stage binary self-test pipeline with caching and driver cooldown."""
+    """Run the self-test of an engine binary once per process.
+
+    Stage 1 starts the binary, stage 2 looks for the GPU, and stage 3 calculates on the GPU through
+    amv-runtime. The engine binary itself has no calculation test, so stage 3 of the CPU is not tested.
+    """
     cache_key = (str(binary_path.resolve()), expected_backend)
     if cache_key in _SELF_TEST_CACHE:
         return _SELF_TEST_CACHE[cache_key]
@@ -113,11 +132,11 @@ def run_binary_self_test(
         if vulkan_deps:
             logger.warning("CPU binary has unwanted GPU library linkage: %s", vulkan_deps)
         result.stage2_probe_passed = True
-        result.stage3_compute_passed = True
+        result.stage3_note = "The engine has no calculation test without a model."
         _SELF_TEST_CACHE[cache_key] = result
         return result
 
-    # [수정] Vulkan 백엔드 실측 검증: ameva-runtime 연동 및 Native Binary Probe
+    # [수정] Vulkan 백엔드 실측 검증: amv-runtime 연동 및 Native Binary Probe
     print(f"[amv-diffusion] Stage 2 Self-Test: Vulkan runtime validation ({binary_path.name})...")
     try:
         # 1. Native Binary Device List Probe (Ground Truth ABI check)
@@ -142,35 +161,33 @@ def run_binary_self_test(
         except Exception as e:
             logger.debug("Native binary --list-devices probe exception: %s", e)
 
-        # 2. ameva-runtime Doctor verification
+        # 2. amv-runtime Doctor verification
         doctor_passed = False
         try:
             from ameva_runtime import vulkan as avr
-            doc = avr.Doctor()
-            if doc.quick_probe():
+            rep = avr.Doctor().run_self_test(verbose=False)
+            if rep.passed_stages >= 6 or rep.recommended_backend in ("vulkan", "vulkan_driver_only") or rep.overall_success:
                 doctor_passed = True
-                dev_name = dev_name or doc.quick_probe_device()
-            else:
-                rep = doc.run_self_test(verbose=False)
-                if rep.passed_stages >= 6 or rep.recommended_backend in ("vulkan", "vulkan_driver_only") or rep.overall_success:
-                    doctor_passed = True
-                    dev_name = dev_name or rep.device_name
+                dev_name = dev_name or rep.device_name
+            result.stage3_compute_passed, result.stage3_note = _compute_stage(rep)
         except Exception as e:
-            logger.debug("ameva-runtime doctor probe exception: %s", e)
+            result.stage3_note = f"amv-runtime is not usable: {type(e).__name__}: {e}"
 
         if vk_device_found or doctor_passed:
             result.stage2_probe_passed = True
-            result.stage3_compute_passed = True
-            detected_label = dev_name or 'Physical Vulkan GPU'
-            print(f"[amv-diffusion] Stage 1-3 Self-Test: Vulkan Backend ({detected_label}) validated.")
+            detected_label = dev_name or 'name unknown'
+            print(f"[amv-diffusion] Stage 2 Self-Test: Vulkan device found ({detected_label}).")
+            outcome = {True: "passed", False: "FAILED", None: "skipped"}[result.stage3_compute_passed]
+            print(f"[amv-diffusion] Stage 3 Self-Test: calculation on the GPU {outcome}. {result.stage3_note}")
+            if result.stage3_compute_passed is False:
+                result.error_code = "E_VULKAN_COMPUTE_FAILED"
+                result.error_message = f"The GPU calculated wrong or not at all: {result.stage3_note}"
         else:
             result.stage2_probe_passed = False
-            result.stage3_compute_passed = False
             result.error_code = "E_VULKAN_PROBE_FAILED"
             result.error_message = "Vulkan ICD loader or hardware compute queue is unavailable on this device."
     except Exception as exc:
         result.stage2_probe_passed = False
-        result.stage3_compute_passed = False
         result.error_code = "E_VULKAN_EXCEPTION"
         result.error_message = f"Vulkan probe exception: {exc}"
 

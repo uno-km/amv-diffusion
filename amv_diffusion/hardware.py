@@ -91,7 +91,7 @@ class HardwareProfile:
 # [중요] Vulkan ICD 탐색 순서: Android Bionic ICD 최우선.
 # Termux Mesa($PREFIX/lib/libvulkan.so)를 시스템 ICD보다 먼저 로드하면
 # Bionic linker 이중 dispatch 테이블 충돌로 SIGABRT 가 발생합니다.
-# ameva-runtime 의 ICD 탐색 정책과 동일하게 유지합니다.
+# amv-runtime 의 ICD 탐색 정책과 동일하게 유지합니다.
 _VULKAN_LIB_SEARCH_PATHS = [
     "/system/lib64/libvulkan.so",   # Android Bionic ICD (최우선 — A35/S25/S21 모두 존재)
     "/system/lib/libvulkan.so",
@@ -236,7 +236,7 @@ def _detect_gpu_name() -> str:
 
 
 def _probe_vulkan_driver() -> Optional[GPUDriverInfo]:
-    """Probe for a usable Vulkan driver via ameva-runtime SSOT."""
+    """Probe for a usable Vulkan driver via amv-runtime SSOT."""
     try:
         from ameva_runtime import vulkan as avr
         report = avr.Doctor().run_self_test(verbose=False)
@@ -250,7 +250,8 @@ def _probe_vulkan_driver() -> Optional[GPUDriverInfo]:
                 usable=True,
             )
     except Exception as e:
-        logger.debug("[amv-diffusion] ameva-runtime probe exception: %s", e)
+        level = logging.DEBUG if isinstance(e, ImportError) else logging.WARNING
+        logger.log(level, "The Vulkan check of amv-runtime failed, so only the driver file is checked: %s: %s", type(e).__name__, e)
 
     # 안전 폴백: 시스템 기본 Bionic 경로 검사
     detected_path = _find_vulkan_driver_path()
@@ -449,7 +450,7 @@ GPU_RUNTIME_MIN_VERSION = "2.0.0"
 
 
 def _require_gpu_runtime(requested_device: str) -> None:
-    """Stop with the shared AMU_ERR_RUNTIME_REQUIRED explanation unless ameva-runtime is usable.
+    """Stop with the shared AMU_ERR_RUNTIME_REQUIRED explanation unless amv-runtime is usable.
 
     Every GPU request (vulkan, gpu, opencl) goes through here. There is no CPU fallback: the
     caller gets RuntimeRequiredError and the CLI exits with status 69.
@@ -458,13 +459,13 @@ def _require_gpu_runtime(requested_device: str) -> None:
         from ameva_device import AmevaRuntimeRequiredError, require_ameva_runtime
     except ImportError as exc:
         raise RuntimeRequiredError(
-            "[AMU_ERR_RUNTIME_REQUIRED] amv-diffusion: GPU execution (device='%s') needs ameva-runtime (AMUDA), "
-            "and the shared check library 'ameva-device-sdk' is missing from this installation.\n"
+            "[AMU_ERR_RUNTIME_REQUIRED] amv-diffusion: GPU execution (device='%s') needs amv-runtime (AMUDA), "
+            "and the shared check library 'amv-device-sdk' is missing from this installation.\n"
             "Nothing was run, and no CPU fallback was used.\n"
             "Install:\n"
-            "  pip install \"ameva-runtime>=%s\"\n"
-            "  npm install -g @ameva/runtime\n"
-            "  Releases and documentation: https://github.com/uno-km/ameva-runtime-releases\n"
+            "  pip install \"amv-diffusion[gpu]\"   (amv-device-sdk and amv-runtime>=%s)\n"
+            "  npm install -g amv-runtime\n"
+            "  Releases and documentation: https://github.com/uno-km/amv-runtime-releases\n"
             "To run on the CPU instead, use --device cpu.\n" % (requested_device, GPU_RUNTIME_MIN_VERSION)
         ) from exc
     try:
@@ -491,7 +492,7 @@ def resolve_device_backend(requested_device: str) -> Tuple[str, int]:
     if req == "cpu":
         return "cpu", 0
 
-    # Rule 2: every GPU request (vulkan, gpu, opencl) needs ameva-runtime (AMUDA). An explicit
+    # Rule 2: every GPU request (vulkan, gpu, opencl) needs amv-runtime (AMUDA). An explicit
     # request stops here with the shared install guidance; there is no CPU fallback.
     if req in ("vulkan", "gpu", "opencl", "cl"):
         _require_gpu_runtime(req)
@@ -501,8 +502,8 @@ def resolve_device_backend(requested_device: str) -> Tuple[str, int]:
     if req == "auto":
         if ameva_mod is None:
             sys.stderr.write(
-                "[amv-diffusion] GPU not used: ameva-runtime (AMUDA) is not installed, so this run uses the CPU. "
-                "To enable the GPU: pip install ameva-runtime (https://github.com/uno-km/ameva-runtime-releases)\n"
+                "[amv-diffusion] GPU not used: amv-runtime (AMUDA) is not installed, so this run uses the CPU. "
+                "To enable the GPU: pip install amv-runtime (https://github.com/uno-km/amv-runtime-releases)\n"
             )
             sys.stderr.flush()
             return "cpu", 0
@@ -614,7 +615,7 @@ class ProfileGatingManager:
                 data = json.loads(json_path.read_text(encoding="utf-8"))
                 return cls(profiles=data.get("profiles", []))
             except Exception as e:
-                logger.warning("Failed to load validated-vulkan-profiles.json: %s", e)
+                logger.warning("The list of blocked device and model combinations is not used: %s", e)
         return cls(profiles=[])
 
     def find_matching_profile(self, model_name: str, soc_name: str = "", gpu_name: str = "") -> Optional[Dict]:
@@ -700,13 +701,13 @@ def get_profile_gating_manager() -> ProfileGatingManager:
 
 
 def resolve_hardware(model_name: str = "sdxs-512-dreamshaper", backend: str = "vulkan") -> Dict[str, Any]:
-    """Resolves execution plan via ameva-runtime HAL SSOT."""
+    """Resolves execution plan via amv-runtime HAL SSOT."""
     try:
         from ameva_runtime.adapters import DiffusionAdapter
     except ImportError as err:
         raise PlatformNotSupportedError(
-            "[ERROR: AMEVA-DIFFUSION-E001] ameva-runtime HAL is not installed.\n"
-            "Run: pip install ameva-runtime\n"
+            "[ERROR: AMEVA-DIFFUSION-E001] amv-runtime HAL is not installed.\n"
+            "Run: pip install amv-runtime\n"
             "Raw Cause: " + str(err)
         ) from err
 
@@ -757,12 +758,8 @@ def bind_hardware(engine: Any, requested_device: str = "auto", **kwargs) -> Opti
     return engine
 
 
-def get_kernel_physical_memory_gb() -> Tuple[float, float]:
-    """Retrieve deterministic physical memory metrics (MemTotal, MemAvailable) in GiB.
-
-    Directly parses Linux kernel /proc/meminfo to avoid string heuristics.
-    Falls back to psutil or conservative defaults if /proc/meminfo is inaccessible.
-    """
+def measure_physical_memory_gb() -> Optional[Tuple[float, float]]:
+    """Measured total and available memory in GiB from /proc/meminfo or psutil, or None."""
     mem_total_bytes = 0
     mem_avail_bytes = 0
     meminfo_path = Path("/proc/meminfo")
@@ -790,19 +787,31 @@ def get_kernel_physical_memory_gb() -> Tuple[float, float]:
             vm = psutil.virtual_memory()
             mem_total_bytes = vm.total
             mem_avail_bytes = vm.available
-        except Exception:
-            # Conservative fallback
-            mem_total_bytes = 4 * (1024 ** 3)
-            mem_avail_bytes = 2 * (1024 ** 3)
+        except Exception as e:
+            logger.debug("Memory is not measurable here: %s", e)
+            return None
 
     return round(mem_total_bytes / (1024 ** 3), 2), round(mem_avail_bytes / (1024 ** 3), 2)
+
+
+def get_kernel_physical_memory_gb() -> Tuple[float, float]:
+    """Total and available memory in GiB for the memory policy.
+
+    When the memory cannot be measured, the policy assumes a small device (4 GiB, 2 GiB available).
+    Use measure_physical_memory_gb() for values that are shown to the user.
+    """
+    measured = measure_physical_memory_gb()
+    if measured is None:
+        logger.warning("Memory cannot be measured here; the settings for a 4 GiB device are used.")
+        return 4.0, 2.0
+    return measured
 
 
 _LAST_CPU_SAMPLE: Optional[Tuple[float, float, float]] = None
 
 
-def get_live_cpu_percent() -> float:
-    """Retrieve instantaneous CPU utilization percentage (0-100%) from Linux /proc/stat."""
+def get_live_cpu_percent() -> Optional[float]:
+    """CPU load in percent from /proc/stat, the load average or psutil, or None when none of them works."""
     global _LAST_CPU_SAMPLE
     now = time.time()
     stat_path = Path("/proc/stat")
@@ -840,8 +849,9 @@ def get_live_cpu_percent() -> float:
     try:
         import psutil
         return round(float(psutil.cpu_percent(interval=None)), 1)
-    except Exception:
-        return 0.0
+    except Exception as e:
+        logger.debug("CPU load is not measurable here: %s", e)
+        return None
 
 
 def get_live_gpu_percent() -> Optional[int]:
@@ -861,8 +871,8 @@ def get_live_gpu_percent() -> Optional[int]:
                         return int(round((busy_val / total_val) * 100))
                 else:
                     return int(content.replace("%", ""))
-        except (OSError, PermissionError):
-            pass
+        except (OSError, ValueError, IndexError) as e:
+            logger.debug("GPU load is not readable from %s: %s", p, e)
 
     mali_paths = [
         Path("/sys/class/misc/mali0/device/utilization"),
@@ -874,22 +884,24 @@ def get_live_gpu_percent() -> Optional[int]:
             if p.is_file():
                 content = p.read_text().strip().replace("%", "")
                 return int(content)
-        except (OSError, PermissionError):
-            pass
+        except (OSError, ValueError) as e:
+            logger.debug("GPU load is not readable from %s: %s", p, e)
 
     return None
 
 
 def get_system_resource_metrics() -> Dict[str, Any]:
-    """Deterministic system health probe returning RAM, CPU, GPU, and process memory."""
-    mem_total_gb, mem_avail_gb = get_kernel_physical_memory_gb()
-    mem_used_gb = round(max(0.0, mem_total_gb - mem_avail_gb), 2)
-    mem_pct = round((mem_used_gb / mem_total_gb) * 100.0, 1) if mem_total_gb > 0 else 0.0
+    """Memory, CPU and GPU load. A value that could not be measured is None."""
+    mem_total_gb, mem_avail_gb = measure_physical_memory_gb() or (None, None)
+    mem_used_gb = mem_pct = None
+    if mem_total_gb:
+        mem_used_gb = round(max(0.0, mem_total_gb - mem_avail_gb), 2)
+        mem_pct = round((mem_used_gb / mem_total_gb) * 100.0, 1)
 
     cpu_pct = get_live_cpu_percent()
     gpu_busy = get_live_gpu_percent()
 
-    rss_mb = 0.0
+    rss_mb = None
     try:
         with open(f"/proc/{os.getpid()}/status", "r", encoding="utf-8") as f:
             for line in f:
@@ -898,8 +910,8 @@ def get_system_resource_metrics() -> Dict[str, Any]:
                     if len(parts) >= 2:
                         rss_mb = round(int(parts[1]) / 1024.0, 1)
                     break
-    except Exception:
-        pass
+    except (OSError, ValueError) as e:
+        logger.debug("Process memory is not measurable here: %s", e)
 
     return {
         "ram_total_gb": mem_total_gb,

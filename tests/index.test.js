@@ -407,6 +407,48 @@ async function runTests() {
     }
   });
 
+  await it('resolveDeviceBackend("opencl") answers instead of failing with a ReferenceError', () => {
+    const expected = detectHardwareProfile().openclAvailable ? 'opencl' : null;
+    if (expected) {
+      assert.strictEqual(resolveDeviceBackend('opencl').effectiveDevice, expected);
+    } else {
+      assert.throws(() => resolveDeviceBackend('opencl'), (err) => !(err instanceof ReferenceError) && /OpenCL/i.test(err.message));
+    }
+  });
+
+  await it('generate() reports the error line of the engine, not only the end of its usage text', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'amv-diffusion-error-'));
+    const bin = path.join(home, '.cache', 'termux-diffusion', 'bin');
+    fs.mkdirSync(bin, { recursive: true });
+    fs.writeFileSync(path.join(bin, 'sd-cli'), 'test', { mode: 0o755 });
+    const model = path.join(home, 'model.gguf');
+    fs.writeFileSync(model, Buffer.concat([Buffer.from('GGUF'), Buffer.alloc(64)]));
+    const engine = `
+      console.error('error: unknown argument: --x');
+      for (let i = 0; i < 400; i++) console.error('  --option-' + i + '   description of the option');
+      process.exitCode = 1;`;
+    const script = `
+      const cp = require('child_process'); const realSpawn = cp.spawn;
+      cp.spawn = (cmd, args, opts) => realSpawn(process.execPath, ['-e', process.argv[3]], { stdio: opts && opts.stdio });
+      const { generate } = require(process.argv[1]);
+      generate({ prompt: 'x', model: process.argv[2], output: process.argv[2] + '.png', device: 'cpu', wakeLock: false, lowRamGuard: false })
+        .then(() => console.log('MESSAGE none'), (err) => console.log('MESSAGE ' + JSON.stringify(err.message)));`;
+    try {
+      const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home });
+      const res = spawnSync(process.execPath, ['-e', script, path.join(__dirname, '..', 'index.js'), model, engine], { encoding: 'utf8', env, timeout: 60000 });
+      const line = res.stdout.split('\n').find((l) => l.startsWith('MESSAGE '));
+      assert(line, res.stdout + res.stderr);
+      assert(line.includes('exit code 1: error: unknown argument: --x'), line);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  await it('The package version is taken from package.json only', () => {
+    const source = fs.readFileSync(path.join(__dirname, '..', 'index.js'), 'utf8');
+    assert.deepStrictEqual(source.match(/amv-diffusion[a-z-]*\/\d[\d.]*/g), null);
+  });
+
   if (fs.existsSync(dummyModelGguf)) {
     fs.unlinkSync(dummyModelGguf);
   }

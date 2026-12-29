@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "amv-diffusion"
-version = "3.0.4"
+version = "3.0.5"
 description = "AmfyUI (ComfyUI Mobile DAG Studio) & Z-Image Turbo (6.0B DiT) On-Device Diffusion Runtime for Android Termux"
 readme = "README.pypi.md"
 requires-python = ">=3.8"
@@ -35,15 +35,13 @@ keywords = [
 dynamic = ["classifiers"]
 dependencies = []
 
-# GPU acceleration (ameva-runtime / AMUDA) is optional and not a PyPI dependency:
-# PyPI rejects direct URL references in package metadata, and these SDKs are not
-# yet republished on PyPI (see https://github.com/uno-km/ameva-device-sdk). The code
-# already lazy-imports ameva_device/ameva_component and fails loud with
-# AMU_ERR_RUNTIME_REQUIRED (exit 69) if GPU execution is requested without them.
-# To enable GPU: pip install https://github.com/uno-km/ameva-device-sdk/releases/download/v0.2.0/ameva_device_sdk-0.2.0-py3-none-any.whl
+# GPU acceleration (amv-runtime / AMUDA) is optional. The code imports ameva_device (amv-device-sdk)
+# and ameva_runtime (amv-runtime) only when the GPU is requested, and stops with
+# AMU_ERR_RUNTIME_REQUIRED (exit 69) without them.
+# To enable the GPU: pip install "amv-diffusion[gpu]", which includes: pip install amv-device-sdk
 
 [project.optional-dependencies]
-gpu = ["amv-runtime>=2.9.0"]
+gpu = ["amv-runtime>=2.9.0", "amv-device-sdk>=0.2.1"]
 detailer = ["numpy>=1.20.0", "Pillow>=8.0.0"]
 
 [project.urls]

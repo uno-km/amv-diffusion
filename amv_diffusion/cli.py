@@ -19,7 +19,7 @@ if hasattr(sys.stderr, "reconfigure"):
     except Exception as _e:
         _logging.getLogger(__name__).debug("stderr reconfigure failed: %s", _e)
 
-from .core import generate
+from .core import generate, get_model_file_size
 from .hub import clear_cache, download_model, list_cached_models, list_presets
 from .exceptions import TermuxDiffusionError, RuntimeRequiredError, ErrorCode, ExitCode
 from .engine import DiffusionEngine, get_binary_path
@@ -30,7 +30,7 @@ from .installer import provision_engine
 def main(argv: Optional[List[str]] = None) -> int:
     """Main CLI router for amv-diffusion.
 
-    A GPU request without a usable ameva-runtime ends here with the shared explanation on
+    A GPU request without a usable amv-runtime ends here with the shared explanation on
     stderr and exit status 69, whichever sub-command raised it.
     """
     try:
@@ -39,6 +39,38 @@ def main(argv: Optional[List[str]] = None) -> int:
         sys.stderr.write(str(err))
         sys.stderr.flush()
         return ExitCode.RUNTIME_REQUIRED
+
+
+def _memory_warning(models: List[Optional[str]], safe_budget: float, swap_allowance: str) -> Optional[str]:
+    """Warning when the model files alone need more memory than --safe-budget and --swap-allowance allow.
+
+    It is only a warning: weights are memory-mapped, so a run can still work, but Android may stop it.
+    """
+    from .hub import find_preset
+    from .safety import evaluate_safe_memory_budget
+
+    try:
+        assessment = evaluate_safe_memory_budget(safe_margin=safe_budget, swap_allowance=swap_allowance)
+    except ValueError as err:
+        return f"The memory was not checked: {err}."
+    if not assessment.measured:
+        return None
+    needed_mb = 0.0
+    for name in models:
+        size = get_model_file_size(name)
+        if size is not None:
+            needed_mb += size / (1024 * 1024)
+        else:
+            # Not downloaded yet: the list of presets has the size. Other sizes are unknown and not counted.
+            preset = find_preset(name) or find_preset(name.rsplit("/", 1)[-1])
+            needed_mb += list_presets().get(preset, {}).get("size_mb") or 0
+    if needed_mb <= assessment.limit_mb:
+        return None
+    return (
+        f"The model files need about {needed_mb:.0f} MB, but the limit is {assessment.limit_mb:.0f} MB "
+        f"({assessment.mem_available_mb:.0f} MB available, --safe-budget {safe_budget}, --swap-allowance {swap_allowance}). "
+        "Generation is started anyway; Android may stop it. Close other apps or choose a smaller model."
+    )
 
 
 def _main_impl(argv: Optional[List[str]] = None) -> int:
@@ -103,7 +135,7 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
     gen_parser.add_argument("--rpc", type=str, default=None, help="Distributed RPC server addresses (e.g. '192.168.0.220:50052,192.168.0.253:50052')")
     gen_parser.add_argument("-ts", "--tensor-split", type=str, default=None, help="Fraction of the model to offload across devices (e.g. '50,50' or '60,40')")
     gen_parser.add_argument("--vae-format", type=str, default=None, help="VAE latent format override (auto, flux, sd3, flux2, wan)")
-    gen_parser.add_argument("--no-cache", "--non-cache", "--no-cached", dest="no_cache", action="store_true", default=False, help="Bypass prompt embedding cache and force full real-time text encoder execution")
+    gen_parser.add_argument("--no-cache", "--non-cache", "--no-cached", dest="no_cache", action="store_true", default=False, help="No effect, kept for old scripts: there is no prompt cache, and the text encoder runs for every image")
     gen_parser.add_argument("--progress", "--show-progress", action="store_true", default=False, help="Display real-time interactive terminal progress bar with step/speed/ETA metrics")
     gen_parser.add_argument("--json-progress", "--progress-json", action="store_true", default=False, help="Stream structured NDJSON progress events for IPC and programmatic consumers")
     gen_parser.add_argument("--progress-file", type=str, default=None, help="Path to write atomic JSON progress snapshots for external monitoring")
@@ -116,8 +148,8 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
     # Safe-By-Default & Clean-Room Purger Flags (SCRUM-524)
     gen_parser.add_argument("--kill", dest="kill_threshold", nargs="?", const=50, default=None, type=int, help="Optional clean-room purge: terminate background processes exceeding RSS threshold in MB, excluding whitelist (default: 50MB)")
     gen_parser.add_argument("--kill-threshold", dest="kill_threshold", type=int, help="Explicit memory threshold in MB for --kill clean-room purge")
-    gen_parser.add_argument("--swap-allowance", type=str, default="auto", help="Allowed swap headroom limit: 'auto', '0', '1G', '2G' (default: auto)")
-    gen_parser.add_argument("--safe-budget", type=float, default=0.95, help="Safe memory budget ratio of MemAvailable (default: 0.95 for 5%% OS margin)")
+    gen_parser.add_argument("--swap-allowance", type=str, default="auto", help="Swap that the memory warning counts as usable: 'auto' (half of the free swap), '0', '1G', '2G' (default: auto)")
+    gen_parser.add_argument("--safe-budget", type=float, default=0.95, help="Share of the available memory that the memory warning counts as usable (default: 0.95)")
     gen_parser.add_argument("--full-accel", "--danger-force", dest="full_accel", action="store_true", default=False, help="Bypass all heuristic memory safety rails and run hardware at maximum unconstrained throttle")
     gen_parser.add_argument("--checkpoint-latent", action="store_true", default=False, help="Save intermediate 4D latent tensor to disk immediately upon DiT completion")
     gen_parser.add_argument("--resume-latent", type=str, default=None, help="Bypass DiT and resume from pre-computed .bin latent tensor for VAE decode")
@@ -235,11 +267,13 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
             purge_summary = purge_idle_processes(threshold_mb=float(args.kill_threshold))
             print(f"[Purger] Clean-room purge: reclaimed {purge_summary.total_reclaimed_mb:.1f} MB across {len(purge_summary.killed_processes)} processes.")
 
-        from .safety import evaluate_safe_memory_budget
-        mem_assessment = evaluate_safe_memory_budget(
-            safe_margin=getattr(args, "safe_budget", 0.95),
-            swap_allowance=getattr(args, "swap_allowance", "auto")
-        )
+        if not args.full_accel:
+            memory_warning = _memory_warning(
+                [args.diffusion_model or model_name, args.llm, args.taesd or args.vae],
+                args.safe_budget, args.swap_allowance,
+            )
+            if memory_warning:
+                print(f"[WARN] {memory_warning}", file=sys.stderr)
 
         # Safe-By-Default: 타일링 자동 인젝션 (풀악셀 명시적 지정 시에만 생략 가능)
         if not getattr(args, "full_accel", False) and not vae_tiling:
@@ -371,6 +405,8 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
                 print(f"[Workflow] Completed in {res.elapsed_seconds:.2f}s! Generated {len(res.output_images)} image(s):")
                 for img in res.output_images:
                     print(f"  -> {img}")
+                for text in res.warnings:
+                    print(f"[WARN] {text}", file=sys.stderr)
                 return 0 if res.success else 1
             except WorkflowError as wf_err:
                 print(f"[ERROR] [WORKFLOW_FAILED]: {wf_err}", file=sys.stderr)
@@ -416,7 +452,7 @@ def _main_impl(argv: Optional[List[str]] = None) -> int:
             from amv_diffusion.control import DiffusionControl
             dispatch_protocol(args, DiffusionControl())
         except ImportError:
-            print("[ERROR] ameva-component-sdk not installed.", file=sys.stderr)
+            print("[ERROR] amv-component-sdk is not installed: pip install amv-component-sdk", file=sys.stderr)
             return 1
         return 0
 

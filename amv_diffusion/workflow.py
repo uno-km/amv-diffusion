@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import shutil
 import sys
@@ -47,6 +48,10 @@ class UnsupportedNodeError(WorkflowError):
     pass
 
 
+class WorkflowValueError(WorkflowError):
+    """Raised when a node field has a value that cannot be used."""
+
+
 @dataclass
 class NodeConnection:
     """Represents a connection from source node slot to target node input."""
@@ -73,6 +78,7 @@ class WorkflowExecutionResult:
     executed_nodes: List[str]
     elapsed_seconds: float
     metadata: Dict[str, Any] = field(default_factory=dict)
+    warnings: List[str] = field(default_factory=list)  # What did not work although the run finished
 
 
 class NodeRegistry:
@@ -112,6 +118,7 @@ class ExecutionContext:
     generated_images: List[Path] = field(default_factory=list)
     extra_params: Dict[str, Any] = field(default_factory=dict)
     allow_local_files: bool = True
+    warnings: List[str] = field(default_factory=list)
 
 
 class WorkflowParser:
@@ -418,6 +425,53 @@ class DAGEngine:
         return ordered
 
 
+# --- Node values ---
+
+def _bad_value(node: WorkflowNode, name: str, value: Any, expected: str) -> WorkflowValueError:
+    return WorkflowValueError(f"[Workflow] [Node {node.id}: {node.class_type}] Field '{name}' is {value!r}, but {expected} is needed.")
+
+
+def _convert(node: WorkflowNode, name: str, value: Any, kind: type) -> Union[int, float]:
+    """value as int or float. A value of another kind is an error, never a reason for a default."""
+    expected = "a whole number" if kind is int else "a number"
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise _bad_value(node, name, value, expected)
+    try:
+        number = value if isinstance(value, kind) else kind(value)
+    except (ValueError, OverflowError):
+        raise _bad_value(node, name, value, expected) from None
+    # int(2.5) is 2, and float() accepts "nan" and "inf".
+    if (kind is int and isinstance(value, float) and value != number) or (kind is float and not math.isfinite(number)):
+        raise _bad_value(node, name, value, expected)
+    return number
+
+
+def _number(node: WorkflowNode, name: str, candidates: List[Any], default: Any, kind: type) -> Any:
+    """First candidate that is set. The default is used only when the workflow has no value."""
+    for value in candidates:
+        if isinstance(value, dict):
+            # Output of a connected node, for example width and height of ResolutionSelector.
+            if name not in value:
+                raise _bad_value(node, name, value, f"a connection that delivers '{name}'")
+            value = value[name]
+        if value is not None:
+            return _convert(node, name, value, kind)
+    return default
+
+
+def _widget(node: WorkflowNode, index: Optional[int]) -> Any:
+    if index is None or index >= len(node.widgets_values):
+        return None
+    return node.widgets_values[index]
+
+
+# Position of each value in 'widgets_values' of the UI format. Other sampler nodes have no such values.
+_SAMPLER_WIDGETS: Dict[str, Dict[str, int]] = {
+    "ksampler": {"seed": 0, "steps": 2, "cfg": 3, "sampler_name": 4, "scheduler": 5, "denoise": 6},
+    "ksampleradvanced": {"seed": 1, "steps": 3, "cfg": 4, "sampler_name": 5, "scheduler": 6},
+}
+
+
 # --- Standard ComfyUI Node Handlers Implementation ---
 
 @NODE_REGISTRY.register(
@@ -445,11 +499,9 @@ def handle_checkpoint_loader(node: WorkflowNode, inputs: Dict[str, Any], ctx: Ex
     # Enforce Zero-Silent-Fallback: If an uncataloged specific weight file (.safetensors, .gguf, or path) is requested,
     # strictly verify its presence on disk. Silent weight substitution or mock fabrication is strictly prohibited.
     if isinstance(ckpt_name, str) and (ckpt_name.endswith(".safetensors") or ckpt_name.endswith(".gguf") or "/" in ckpt_name):
-        from .hub import get_cache_dir, is_model_cached, list_presets
-        presets = list_presets()
-        is_known_preset = ckpt_name in presets or any(v.get("alias") == ckpt_name for v in presets.values() if isinstance(v, dict))
+        from .hub import find_preset, get_cache_dir, is_model_cached
 
-        if not is_known_preset:
+        if find_preset(ckpt_name) is None:
             cache_dir = get_cache_dir()
             possible_paths = [
                 Path(ckpt_name),
@@ -500,50 +552,9 @@ def handle_conditioning_zero_out(node: WorkflowNode, inputs: Dict[str, Any], ctx
 @NODE_REGISTRY.register("emptylatentimage", "emptysd3latentimage")
 def handle_empty_latent(node: WorkflowNode, inputs: Dict[str, Any], ctx: ExecutionContext) -> Dict[str, Any]:
     """Sets initial canvas dimensions."""
-    width = 512
-    height = 512
-    batch_size = 1
-
-    if "width" in inputs:
-        w_val = inputs["width"]
-        if isinstance(w_val, dict) and "width" in w_val:
-            width = int(w_val["width"])
-        else:
-            try:
-                width = int(w_val)
-            except (ValueError, TypeError):
-                pass
-    elif len(node.widgets_values) >= 1:
-        try:
-            width = int(node.widgets_values[0])
-        except (ValueError, TypeError):
-            pass
-
-    if "height" in inputs:
-        h_val = inputs["height"]
-        if isinstance(h_val, dict) and "height" in h_val:
-            height = int(h_val["height"])
-        else:
-            try:
-                height = int(h_val)
-            except (ValueError, TypeError):
-                pass
-    elif len(node.widgets_values) >= 2:
-        try:
-            height = int(node.widgets_values[1])
-        except (ValueError, TypeError):
-            pass
-
-    if "batch_size" in inputs:
-        try:
-            batch_size = int(inputs["batch_size"])
-        except (ValueError, TypeError):
-            pass
-    elif len(node.widgets_values) >= 3:
-        try:
-            batch_size = int(node.widgets_values[2])
-        except (ValueError, TypeError):
-            pass
+    width = _number(node, "width", [inputs.get("width"), _widget(node, 0)], 512, int)
+    height = _number(node, "height", [inputs.get("height"), _widget(node, 1)], 512, int)
+    batch_size = _number(node, "batch_size", [inputs.get("batch_size"), _widget(node, 2)], 1, int)
 
     logger.info("[Workflow] [Node %s: %s] Canvas: %dx%d (Batch: %d)", node.id, node.class_type, width, height, batch_size)
     return {"latent": {"width": width, "height": height, "batch_size": batch_size}}
@@ -553,17 +564,7 @@ def handle_empty_latent(node: WorkflowNode, inputs: Dict[str, Any], ctx: Executi
 def handle_model_sampling(node: WorkflowNode, inputs: Dict[str, Any], ctx: ExecutionContext) -> Dict[str, Any]:
     """Configures model sampling schedule parameters (e.g. AuraFlow/Flux shift)."""
     model_in = inputs.get("model", {})
-    shift = 3.0
-    if "shift" in inputs:
-        try:
-            shift = float(inputs["shift"])
-        except (ValueError, TypeError):
-            pass
-    elif node.widgets_values:
-        try:
-            shift = float(node.widgets_values[0])
-        except (ValueError, IndexError, TypeError):
-            pass
+    shift = _number(node, "shift", [inputs.get("shift"), _widget(node, 0)], 3.0, float)
 
     res = dict(model_in) if isinstance(model_in, dict) else {"model": str(model_in)}
     res["shift"] = shift
@@ -591,11 +592,12 @@ def handle_resolution_selector(node: WorkflowNode, inputs: Dict[str, Any], ctx: 
         "21:9": (1536, 640),
     }
 
-    width, height = 1024, 1024
     for key, (w, h) in ASPECT_RATIOS.items():
         if key in ratio_str:
             width, height = w, h
             break
+    else:
+        raise _bad_value(node, "aspect_ratio", ratio_str, "one of " + ", ".join(ASPECT_RATIOS))
 
     logger.info("[Workflow] [Node %s: %s] Selected resolution: %dx%d for '%s'", node.id, node.class_type, width, height, ratio_str)
     return {
@@ -644,25 +646,21 @@ def handle_ksampler(node: WorkflowNode, inputs: Dict[str, Any], ctx: ExecutionCo
     height = latent_data.get("height", 512)
 
     # Sampler hyperparameters
-    seed = inputs.get("seed", -1)
-    steps = inputs.get("steps", 15)
-    cfg = inputs.get("cfg", 7.0)
-    sampler_name = inputs.get("sampler_name", "euler_a")
-    scheduler = inputs.get("scheduler", "default" if "z_image" in str(model_name).lower() else "karras")
-    denoise = inputs.get("denoise", 1.0)
+    positions = _SAMPLER_WIDGETS.get(node.class_type.lower(), {})
 
-    # If parsing from UI widgets values
-    if node.widgets_values and len(node.widgets_values) >= 6:
-        try:
-            seed = int(node.widgets_values[0])
-            steps = int(node.widgets_values[2])
-            cfg = float(node.widgets_values[3])
-            sampler_name = str(node.widgets_values[4])
-            scheduler = str(node.widgets_values[5])
-            if len(node.widgets_values) >= 7:
-                denoise = float(node.widgets_values[6])
-        except (ValueError, IndexError):
-            pass
+    def values(name: str) -> List[Any]:
+        """UI format first, then the inputs of the API format."""
+        return [_widget(node, positions.get(name)), inputs.get(name)]
+
+    seed = _number(node, "seed", values("seed") + [inputs.get("noise_seed")], -1, int)
+    steps = _number(node, "steps", values("steps"), 15, int)
+    cfg = _number(node, "cfg", values("cfg"), 7.0, float)
+    _number(node, "denoise", values("denoise"), 1.0, float)
+    sampler_name = next((str(v) for v in values("sampler_name") if v is not None), "euler_a")
+    scheduler = next(
+        (str(v) for v in values("scheduler") if v is not None),
+        "default" if "z_image" in str(model_name).lower() else "karras",
+    )
 
     out_file = ctx.output_dir / f"workflow_out_{int(time.time())}_{node.id}.png"
 
@@ -715,6 +713,7 @@ def handle_ksampler(node: WorkflowNode, inputs: Dict[str, Any], ctx: ExecutionCo
     )
 
     ctx.generated_images.append(gen_res.path)
+    ctx.warnings.extend(f"Node {node.id}: {text}" for text in gen_res.warnings)
     return {
         "latent": {"path": gen_res.path, "width": width, "height": height},
         "image": gen_res.path
@@ -737,7 +736,8 @@ def handle_vae_decode(node: WorkflowNode, inputs: Dict[str, Any], ctx: Execution
 def handle_face_detailer(node: WorkflowNode, inputs: Dict[str, Any], ctx: ExecutionContext) -> Dict[str, Any]:
     """Executes on-device FaceDetailer localized crop & Img2Img loop."""
     from .core import generate
-    from .detailer import refine_face_regions
+    from .detailer import describe_face_report, refine_face_regions
+    from .exceptions import FaceDetectorUnavailableError
 
     img_input = inputs.get("image")
     if isinstance(img_input, dict):
@@ -752,31 +752,33 @@ def handle_face_detailer(node: WorkflowNode, inputs: Dict[str, Any], ctx: Execut
     elif not ctx.allow_local_files and Path(str(img_input)).resolve().parent != ctx.output_dir:
         raise WorkflowError(f"[FaceDetailer Node {node.id}] Only images of the output folder can be refined here.")
 
-    steps = int(inputs.get("steps", 2))
-    denoise = float(inputs.get("denoise", 0.35))
-    guide_size = int(inputs.get("guide_size", 512))
-
-    if node.widgets_values and len(node.widgets_values) >= 3:
-        try:
-            guide_size = int(node.widgets_values[0])
-            steps = int(node.widgets_values[3])
-            denoise = float(node.widgets_values[5])
-        except (ValueError, IndexError):
-            pass
+    _number(node, "guide_size", [_widget(node, 0), inputs.get("guide_size")], 512, int)
+    steps = _number(node, "steps", [_widget(node, 3), inputs.get("steps")], 2, int)
+    denoise = _number(node, "denoise", [_widget(node, 5), inputs.get("denoise")], 0.35, float)
 
     detailed_out = ctx.output_dir / f"detailed_{Path(img_input).name}"
     logger.info("[Workflow] [Node %s: %s] Applying FaceDetailer on '%s'", node.id, node.class_type, img_input)
 
-    res_path = refine_face_regions(
-        image_path=img_input,
-        generator_func=generate,
-        prompt="beautiful realistic eyes, detailed facial features, flawless natural skin, 8k portrait",
-        output_path=detailed_out,
-        strength=denoise,
-        steps=steps,
-        device=ctx.device,
-        generator_kwargs={"progress": ctx.progress}
-    )
+    report: Dict[str, Any] = {}
+    try:
+        res_path = refine_face_regions(
+            image_path=img_input,
+            generator_func=generate,
+            prompt="beautiful realistic eyes, detailed facial features, flawless natural skin, 8k portrait",
+            output_path=detailed_out,
+            strength=denoise,
+            steps=steps,
+            device=ctx.device,
+            generator_kwargs={"progress": ctx.progress},
+            report=report,
+        )
+        problem = describe_face_report(report)
+    except FaceDetectorUnavailableError as exc:
+        res_path = Path(str(img_input))
+        problem = f"Faces were not refined; the image is unchanged. {exc}"
+    if problem:
+        logger.warning("[Workflow] [Node %s: %s] %s", node.id, node.class_type, problem)
+        ctx.warnings.append(f"Node {node.id}: {problem}")
 
     ctx.generated_images.append(res_path)
     return {"image": res_path}
@@ -938,7 +940,8 @@ class WorkflowExecutor:
             output_images=ctx.generated_images,
             executed_nodes=executed_node_ids,
             elapsed_seconds=elapsed,
-            metadata={"total_nodes": len(nodes), "format": WorkflowParser.detect_format(WorkflowParser.load_json(workflow))}
+            metadata={"total_nodes": len(nodes), "format": WorkflowParser.detect_format(WorkflowParser.load_json(workflow))},
+            warnings=ctx.warnings
         )
 
 
@@ -1147,21 +1150,13 @@ def update_workflow_node_parameter(
                     wvals[0] = str(params["text"])
                 else:
                     wvals.append(str(params["text"]))
-        elif "ksampler" in ctype_lower:
+        elif ctype_lower in _SAMPLER_WIDGETS:
+            positions = _SAMPLER_WIDGETS[ctype_lower]
             while len(wvals) < 7:
                 wvals.append(None)
-            if "seed" in params:
-                wvals[0] = int(params["seed"])
-            if "steps" in params:
-                wvals[2] = int(params["steps"])
-            if "cfg" in params:
-                wvals[3] = float(params["cfg"])
-            if "sampler_name" in params:
-                wvals[4] = str(params["sampler_name"])
-            if "scheduler" in params:
-                wvals[5] = str(params["scheduler"])
-            if "denoise" in params:
-                wvals[6] = float(params["denoise"])
+            for name, convert in (("seed", int), ("steps", int), ("cfg", float), ("sampler_name", str), ("scheduler", str), ("denoise", float)):
+                if name in params and name in positions:
+                    wvals[positions[name]] = convert(params[name])
         elif "emptylatentimage" in ctype_lower or "emptysd3latentimage" in ctype_lower:
             while len(wvals) < 3:
                 wvals.append(None)
@@ -1325,14 +1320,10 @@ def inspect_workflow_details(workflow_source: Union[str, Path, Dict[str, Any]]) 
                     params.setdefault("batch_size", n.widgets_values[2])
             elif ctype_lower in ("cliptextencode", "cliptextencodesdxl") and len(n.widgets_values) >= 1:
                 params.setdefault("text", n.widgets_values[0])
-            elif "ksampler" in ctype_lower and len(n.widgets_values) >= 6:
-                params.setdefault("seed", n.widgets_values[0])
-                params.setdefault("steps", n.widgets_values[2])
-                params.setdefault("cfg", n.widgets_values[3])
-                params.setdefault("sampler_name", n.widgets_values[4])
-                params.setdefault("scheduler", n.widgets_values[5])
-                if len(n.widgets_values) >= 7:
-                    params.setdefault("denoise", n.widgets_values[6])
+            elif ctype_lower in _SAMPLER_WIDGETS and len(n.widgets_values) >= 6:
+                for name, position in _SAMPLER_WIDGETS[ctype_lower].items():
+                    if position < len(n.widgets_values):
+                        params.setdefault(name, n.widgets_values[position])
             elif "detailer" in ctype_lower and len(n.widgets_values) >= 6:
                 params.setdefault("guide_size", n.widgets_values[0])
                 params.setdefault("bbox_threshold", n.widgets_values[1])

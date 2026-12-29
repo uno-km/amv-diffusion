@@ -10,6 +10,7 @@ import logging
 from pathlib import Path
 from typing import Optional
 
+from ._version import __version__
 from .exceptions import DownloadError, InstallLockError, TermuxDiffusionError
 from .locking import InstallLock
 from .manifest import verify_file_sha256
@@ -23,7 +24,7 @@ def atomic_download_file(
     expected_sha256: Optional[str] = None,
     expected_size: Optional[int] = None,
     timeout_sec: float = 120.0,
-    user_agent: str = "amv-diffusion-downloader/1.2.0"
+    user_agent: str = f"amv-diffusion-downloader/{__version__}"
 ) -> Path:
     """Download url to dest_path atomically using .part -> SHA256 check -> atomic rename -> rollback."""
     dest_path.parent.mkdir(parents=True, exist_ok=True)

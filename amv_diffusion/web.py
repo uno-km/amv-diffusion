@@ -24,14 +24,15 @@ import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, unquote, urlparse
 
+from ._version import __version__
 from .core import generate, get_galaxy_gallery_dir, ProgressInfo
 from .hub import list_presets, list_cached_models, get_device_model_catalog
 from .hardware import (
     detect_hardware_profile,
-    get_kernel_physical_memory_gb,
+    measure_physical_memory_gb,
     get_system_resource_metrics,
     TermuxExecutionGuard,
 )
@@ -73,7 +74,7 @@ _CURRENT_JOB: Dict[str, Any] = {
         "speed_s_per_it": None,
         "eta_seconds": None,
         "gpu_busy": None,
-        "rss_mb": 0.0,
+        "rss_mb": None,
         "message": "Ready",
         "current_node": None,
         "executed_nodes": []
@@ -114,7 +115,17 @@ def _find_output_image(filename: str) -> Optional[Path]:
     return None
 
 
+def _png_size(path: Path) -> Tuple[Optional[int], Optional[int]]:
+    """Width and height from the header of a PNG file, or (None, None) when the file is no PNG."""
+    with open(path, "rb") as f:
+        header = f.read(24)
+    if len(header) < 24 or not header.startswith(b"\x89PNG\r\n\x1a\n") or header[12:16] != b"IHDR":
+        return None, None
+    return int.from_bytes(header[16:20], "big"), int.from_bytes(header[20:24], "big")
+
+
 def _get_latest_existing_result() -> Optional[Dict[str, Any]]:
+    """Newest image of the output folders. How it was made is not stored, so those fields are None."""
     output_dirs = _output_dirs()
     latest_file: Optional[Path] = None
     latest_mtime: float = 0.0
@@ -129,20 +140,26 @@ def _get_latest_existing_result() -> Optional[Dict[str, Any]]:
                             latest_file = p
                     except OSError:
                         pass
-        except Exception:
-            pass
-    if latest_file:
-        return {
-            "filename": latest_file.name,
-            "url": f"/outputs/{latest_file.name}",
-            "elapsed_sec": 0.0,
-            "device": "vulkan",
-            "steps": 0,
-            "seed": -1,
-            "width": 512,
-            "height": 512
-        }
-    return None
+        except OSError as e:
+            logger.debug("Output folder %s is not readable: %s", d, e)
+    if latest_file is None:
+        return None
+    try:
+        width, height = _png_size(latest_file)
+    except OSError as e:
+        logger.warning("Image %s is not readable: %s", latest_file, e)
+        return None
+    return {
+        "filename": latest_file.name,
+        "url": f"/outputs/{latest_file.name}",
+        "modified": latest_mtime,
+        "elapsed_sec": None,
+        "device": None,
+        "steps": None,
+        "seed": None,
+        "width": width,
+        "height": height
+    }
 
 
 def _update_progress(info: ProgressInfo) -> None:
@@ -232,7 +249,7 @@ def _start_quick_generation(body: Dict[str, Any], job_id: Optional[str] = None, 
         _CURRENT_JOB["elapsed"] = 0.0
         _CURRENT_JOB["progress"] = {
             "step": 0, "total_steps": 1, "percent": 0.0, "phase": "init",
-            "speed_s_per_it": None, "eta_seconds": None, "gpu_busy": None, "rss_mb": 0.0,
+            "speed_s_per_it": None, "eta_seconds": None, "gpu_busy": None, "rss_mb": None,
             "message": "Initializing pipeline...",
             "current_node": {"id": "1", "title": "Direct Model Inference", "class_type": "Txt2Img", "index": 1, "total": 1},
             "executed_nodes": []
@@ -287,7 +304,9 @@ def _start_quick_generation(body: Dict[str, Any], job_id: Optional[str] = None, 
                         "steps": res.steps,
                         "seed": res.seed,
                         "width": res.width,
-                        "height": res.height
+                        "height": res.height,
+                        "faces_detailed": res.faces_detailed,
+                        "warnings": res.warnings
                     }
         except Exception as e:
             logger.exception("[Worker] Generation failed: %s", e)
@@ -314,7 +333,7 @@ def _start_workflow_execution(body: Dict[str, Any], job_id: Optional[str] = None
         _CURRENT_JOB["elapsed"] = 0.0
         _CURRENT_JOB["progress"] = {
             "step": 0, "total_steps": 1, "percent": 0.0, "phase": "init",
-            "speed_s_per_it": None, "eta_seconds": None, "gpu_busy": None, "rss_mb": 0.0,
+            "speed_s_per_it": None, "eta_seconds": None, "gpu_busy": None, "rss_mb": None,
             "message": "Initializing DAG graph...",
             "current_node": None,
             "executed_nodes": []
@@ -372,7 +391,8 @@ def _start_workflow_execution(body: Dict[str, Any], job_id: Optional[str] = None
                         "url": out_urls[0] if out_urls else None,
                         "filename": res.output_images[0].name if res.output_images else None,
                         "elapsed_sec": res.elapsed_seconds,
-                        "executed_nodes": res.executed_nodes
+                        "executed_nodes": res.executed_nodes,
+                        "warnings": res.warnings
                     }
         except Exception as e:
             logger.exception("[WorkflowWorker] Run failed: %s", e)
@@ -389,7 +409,7 @@ def _start_workflow_execution(body: Dict[str, Any], job_id: Optional[str] = None
 class DiffusionWebHandler(BaseHTTPRequestHandler):
     """Zero-dependency HTTP request handler for mobile client and REST APIs."""
 
-    server_version = "AmvDiffusionWeb"
+    server_version = f"AmvDiffusionWeb/{__version__}"
 
     def log_message(self, format: str, *args: Any) -> None:
         logger.debug("[HTTP] " + format % args)
@@ -448,12 +468,9 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
                     job_data["result"] = _get_latest_existing_result()
             try:
                 metrics = get_system_resource_metrics()
-            except Exception:
-                metrics = {
-                    "ram_total_gb": 0.0, "ram_avail_gb": 0.0, "ram_used_gb": 0.0,
-                    "ram_percent": 0.0, "cpu_percent": 0.0, "gpu_percent": 0.0,
-                    "process_rss_mb": 0.0
-                }
+            except Exception as e:
+                logger.warning("System load could not be measured: %s: %s", type(e).__name__, e)
+                metrics = {}
             job_data["metrics"] = metrics
             job_data["queue"] = _get_queue_snapshot()
             self._send_json(job_data)
@@ -513,8 +530,7 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
         cached = list_cached_models()
         catalog = get_device_model_catalog()
         hw = detect_hardware_profile()
-        ram_info = get_kernel_physical_memory_gb()
-        ram_val = ram_info[0] if isinstance(ram_info, (tuple, list)) else ram_info
+        ram_info = measure_physical_memory_gb()
 
         self._send_json({
             "presets": presets,
@@ -523,7 +539,7 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
             "hardware": {
                 "soc": hw.soc_name,
                 "gpu": hw.gpu_name,
-                "ram_gb": round(float(ram_val), 1),
+                "ram_gb": round(ram_info[0], 1) if ram_info else None,
                 "is_termux": is_android_termux()
             }
         })
@@ -531,12 +547,11 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
     def _serve_status_api(self) -> None:
         with _STATE_LOCK:
             job_copy = dict(_CURRENT_JOB)
-        ram_info = get_kernel_physical_memory_gb()
-        ram_val = ram_info[0] if isinstance(ram_info, (tuple, list)) else ram_info
+        ram_info = measure_physical_memory_gb()
         self._send_json({
             "job": job_copy,
             "system": {
-                "ram_gb": round(float(ram_val), 1),
+                "ram_gb": round(ram_info[0], 1) if ram_info else None,
                 "time": time.time()
             }
         })
@@ -1898,8 +1913,9 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
       <img id="resultImg" class="preview-img" alt="Generated Image">
       <div class="metrics-row" style="width: 100%;">
         <span id="elapsedText">Elapsed: --</span>
-        <span style="color: var(--success); font-weight: 700;">Complete (Exit 0)</span>
+        <span id="resultState" style="color: var(--success); font-weight: 700;">Complete</span>
       </div>
+      <div id="resultWarnings" style="color: #fbbf24; font-size: 12px; white-space: pre-line;"></div>
       <div class="preview-actions">
         <a id="downloadLink" class="action-btn" download="generated_image.png" target="_blank">Download</a>
         <button class="action-btn" onclick="shareToGallery()">Gallery</button>
@@ -3049,6 +3065,29 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
       }, 400);
     }
 
+    // Values the server could not measure are null.
+    function unitText(value, unit) {
+      return (value === null || value === undefined) ? 'n/a' : `${value}${unit}`;
+    }
+
+    function ramText(m) {
+      if (m.ram_total_gb === null || m.ram_total_gb === undefined) return 'n/a';
+      return `${m.ram_used_gb}/${m.ram_total_gb} GB (${m.ram_percent}%)`;
+    }
+
+    function showResult(result) {
+      document.getElementById('resultImg').src = result.url;
+      document.getElementById('downloadLink').href = result.url;
+      const known = result.elapsed_sec !== null && result.elapsed_sec !== undefined;
+      const elapsedStr = known ? `${Number(result.elapsed_sec).toFixed(1)}s` : 'n/a';
+      document.getElementById('elapsedText').innerText = `Elapsed: ${elapsedStr}`;
+      document.getElementById('resultState').innerText = known ? 'Complete' : 'Earlier image';
+      document.getElementById('resultWarnings').innerText = (result.warnings || []).join('\\n');
+      const hudTime = document.getElementById('hudTimeVal');
+      if (hudTime && known) hudTime.innerText = elapsedStr;
+      document.getElementById('previewBox').classList.add('active');
+    }
+
     function updateUIWithProgress(data) {
       const badge = document.getElementById('statusBadge');
       const statusText = document.getElementById('statusText');
@@ -3059,16 +3098,16 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
         const m = data.metrics;
         const ramEl = document.getElementById('hudRamVal');
         if (ramEl) {
-          ramEl.innerText = `${m.ram_used_gb}/${m.ram_total_gb} GB (${m.ram_percent}%)`;
+          ramEl.innerText = ramText(m);
         }
         const cpuEl = document.getElementById('hudCpuVal');
         if (cpuEl) {
-          cpuEl.innerText = `${m.cpu_percent}%`;
+          cpuEl.innerText = unitText(m.cpu_percent, '%');
         }
         const gpuEl = document.getElementById('hudGpuVal');
         if (gpuEl) {
           const gpuPct = (m.gpu_percent !== null && m.gpu_percent !== undefined) ? m.gpu_percent : (data.progress && data.progress.gpu_busy);
-          gpuEl.innerText = (gpuPct !== null && gpuPct !== undefined) ? `${gpuPct}%` : '0%';
+          gpuEl.innerText = unitText(gpuPct, '%');
         }
       }
 
@@ -3133,18 +3172,7 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
         clearNodeHighlights();
         document.getElementById('progressBox').classList.remove('active');
 
-        if (data.result && data.result.url) {
-          const prevBox = document.getElementById('previewBox');
-          const img = document.getElementById('resultImg');
-          img.src = data.result.url;
-          document.getElementById('downloadLink').href = data.result.url;
-          const elapsedSec = (data.result.elapsed_sec !== undefined) ? data.result.elapsed_sec : (data.elapsed || 0);
-          const elapsedStr = `${Number(elapsedSec).toFixed(1)}s`;
-          document.getElementById('elapsedText').innerText = `Elapsed: ${elapsedStr}`;
-          const hudTime = document.getElementById('hudTimeVal');
-          if (hudTime) hudTime.innerText = elapsedStr;
-          prevBox.classList.add('active');
-        }
+        if (data.result && data.result.url) showResult(data.result);
       } else if (data.status === 'error') {
         isRunning = false;
         if (clientTickerInterval) { clearInterval(clientTickerInterval); clientTickerInterval = null; }
@@ -3167,18 +3195,7 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
         clearNodeHighlights();
 
         // Restore last completed image and elapsed time on reload if available
-        if (data.result && data.result.url) {
-          const prevBox = document.getElementById('previewBox');
-          const img = document.getElementById('resultImg');
-          img.src = data.result.url;
-          document.getElementById('downloadLink').href = data.result.url;
-          const elapsedSec = (data.result.elapsed_sec !== undefined) ? data.result.elapsed_sec : (data.elapsed || 0);
-          const elapsedStr = `${Number(elapsedSec).toFixed(1)}s`;
-          document.getElementById('elapsedText').innerText = `Elapsed: ${elapsedStr}`;
-          const hudTime = document.getElementById('hudTimeVal');
-          if (hudTime) hudTime.innerText = elapsedStr;
-          prevBox.classList.add('active');
-        }
+        if (data.result && data.result.url) showResult(data.result);
       }
     }
 
@@ -3279,11 +3296,11 @@ class DiffusionWebHandler(BaseHTTPRequestHandler):
           if (data.metrics) {
             const m = data.metrics;
             const ramEl = document.getElementById('hudRamVal');
-            if (ramEl) ramEl.innerText = `${m.ram_used_gb}/${m.ram_total_gb} GB (${m.ram_percent}%)`;
+            if (ramEl) ramEl.innerText = ramText(m);
             const cpuEl = document.getElementById('hudCpuVal');
-            if (cpuEl) cpuEl.innerText = `${m.cpu_percent}%`;
+            if (cpuEl) cpuEl.innerText = unitText(m.cpu_percent, '%');
             const gpuEl = document.getElementById('hudGpuVal');
-            if (gpuEl) gpuEl.innerText = (m.gpu_percent !== null && m.gpu_percent !== undefined) ? `${m.gpu_percent}%` : '0%';
+            if (gpuEl) gpuEl.innerText = unitText(m.gpu_percent, '%');
           }
           if (data.queue) {
             currentQueueSnapshot = data.queue;

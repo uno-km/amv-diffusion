@@ -18,10 +18,13 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Callable, Dict, List, Optional, Union
 
+from ._version import __version__
 from .exceptions import ModelDownloadError, ModelNotFoundError
 from .platform import get_default_cache_dir
 
 logger = logging.getLogger("amv_diffusion.hub")
+
+_USER_AGENT = f"amv-diffusion/{__version__}"
 
 # Built-in Samsung Galaxy & Mobile optimized GGUF presets (Immutable MappingProxy)
 DEFAULT_PRESETS = MappingProxyType({
@@ -326,64 +329,67 @@ def list_presets() -> Dict[str, Dict]:
         return combined
 
 
+def find_preset(name: str) -> Optional[str]:
+    """Preset with this name or with this model file name, or None.
+
+    A preset can point to another preset ('z-image' -> 'z-image-turbo'), and callers also use the
+    file names of presets, for example 'z_image_turbo-Q2_K.gguf' or 'z_image_ae.safetensors'.
+    """
+    presets = list_presets()
+    if name in presets:
+        alias = presets[name].get("alias")
+        return name if presets[name].get("repo_id") or alias not in presets else alias
+    for key, info in presets.items():
+        if not info.get("repo_id"):
+            continue
+        # Other file types have general names such as 'diffusion_pytorch_model.safetensors'.
+        if name == info.get("alias") or (name.endswith(".gguf") and name == info.get("filename")):
+            return key
+    return None
+
+
+def find_local_model(model_name_or_path: str, cache_dir: Optional[Union[str, Path]] = None) -> Optional[Path]:
+    """File of a model that is already on this device, or None. Nothing is downloaded."""
+    target_dir = Path(cache_dir).resolve() if cache_dir else get_cache_dir()
+    shared_dir = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache")) / "termux-ai" / "models"
+
+    names = [model_name_or_path]
+    preset = find_preset(model_name_or_path)
+    if preset is not None:
+        info = list_presets()[preset]
+        names.append(str(info["alias"]))
+        if str(info["filename"]).endswith(".gguf"):
+            names.append(str(info["filename"]))
+
+    candidates = [Path(os.path.expanduser(model_name_or_path))]
+    for name in names:
+        candidates += [shared_dir / name, target_dir / name]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate.resolve()
+    return None
+
+
 def is_model_cached(model_name_or_path: str, cache_dir: Optional[Union[str, Path]] = None) -> bool:
     """Check if a model exists locally as an exact file or cached preset alias."""
-    target_dir = Path(cache_dir).resolve() if cache_dir else get_cache_dir()
-
-    # 1. Direct file path check
-    direct_path = Path(os.path.expanduser(model_name_or_path))
-    if direct_path.is_file():
-        return True
-
-    # 2. In cache directory direct filename check
-    in_cache_path = target_dir / model_name_or_path
-    if in_cache_path.is_file():
-        return True
-
-    # 3. Preset alias check
-    presets = list_presets()
-    if model_name_or_path in presets:
-        alias = presets[model_name_or_path]["alias"]
-        if (target_dir / alias).is_file():
-            return True
-
-    return False
+    return find_local_model(model_name_or_path, cache_dir) is not None
 
 
 def resolve_model_path(model_name_or_path: str, cache_dir: Optional[Union[str, Path]] = None) -> Path:
     """Resolve model path to an absolute Path, downloading it if not yet cached."""
     target_dir = Path(cache_dir).resolve() if cache_dir else get_cache_dir()
 
-    # Direct file exists
-    direct_path = Path(os.path.expanduser(model_name_or_path))
-    if direct_path.is_file():
-        return direct_path.resolve()
+    local = find_local_model(model_name_or_path, cache_dir)
+    if local is not None:
+        return local
 
-    # Shared common cache (~/.cache/termux-ai/models)
-    shared_dir = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache")) / "termux-ai" / "models"
-    if shared_dir.is_dir():
-        shared_file = shared_dir / model_name_or_path
-        if shared_file.is_file():
-            return shared_file.resolve()
-
-    # Direct filename in cache
-    in_cache_path = target_dir / model_name_or_path
-    if in_cache_path.is_file():
-        return in_cache_path.resolve()
-
-    # Preset alias
-    presets = list_presets()
-    if model_name_or_path in presets:
-        alias = presets[model_name_or_path]["alias"]
-        if shared_dir.is_dir() and (shared_dir / alias).is_file():
-            return (shared_dir / alias).resolve()
-        alias_path = target_dir / alias
-        if alias_path.is_file():
-            return alias_path.resolve()
-        # Automatically download preset if not cached
-        return download_model(model_name_or_path, cache_dir=target_dir)
+    # Automatically download preset if not cached
+    preset = find_preset(model_name_or_path)
+    if preset is not None:
+        return download_model(preset, cache_dir=target_dir)
 
     # Direct URL or custom HuggingFace repo identifier
+    presets = list_presets()
     if model_name_or_path.startswith("http://") or model_name_or_path.startswith("https://") or ("/" in model_name_or_path and not Path(model_name_or_path).is_file()):
         return download_model(model_name_or_path, cache_dir=target_dir)
 
@@ -406,8 +412,9 @@ def download_model(
     target_dir.mkdir(parents=True, exist_ok=True)
 
     presets = list_presets()
-    if model_name_or_url in presets:
-        info = presets[model_name_or_url]
+    preset = find_preset(model_name_or_url)
+    if preset is not None:
+        info = presets[preset]
         repo_id = info["repo_id"]
         filename = str(info["filename"])
         target_filename = str(info.get("alias") or filename)
@@ -432,7 +439,7 @@ def download_model(
             repo_id = f"{parts[0]}/{parts[1]}"
             try:
                 api_url = f"https://huggingface.co/api/models/{repo_id}"
-                req = urllib.request.Request(api_url, headers={"User-Agent": "amv-diffusion/1.1.0"})
+                req = urllib.request.Request(api_url, headers={"User-Agent": _USER_AGENT})
                 with urllib.request.urlopen(req, timeout=10.0) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                     siblings = [s.get("rfilename", "") for s in data.get("siblings", [])]
@@ -457,7 +464,8 @@ def download_model(
 
     temp_path = target_dir / f"{target_filename}.{os.getpid()}.part"
     logger.info("Downloading '%s' from %s -> %s", model_name_or_url, download_url, final_path)
-    print(f"[amv-diffusion] Fetching model '{target_filename}' ({download_url})...")
+    size = f", about {info['size_mb']} MB" if preset is not None and info.get("size_mb") else ""
+    print(f"[amv-diffusion] Fetching model '{target_filename}'{size} ({download_url})...")
 
     # Attempt download with streaming chunk writer and HTTP Range resume support
     try:
@@ -484,7 +492,7 @@ def _stream_download(
     progress_callback: Optional[Callable[[int, int], None]] = None,
 ) -> None:
     """Download binary file via HTTP streaming with HTTP Range resume capability and terminal progress."""
-    headers = {"User-Agent": "amv-diffusion/1.1.0"}
+    headers = {"User-Agent": _USER_AGENT}
     existing_bytes = 0
 
     if temp_path.exists():
@@ -506,7 +514,7 @@ def _stream_download(
                 logger.debug("HTTP 416 Range Not Satisfiable; resetting temp file.")
                 temp_path.unlink(missing_ok=True)
                 existing_bytes = 0
-                req = urllib.request.Request(url, headers={"User-Agent": "amv-diffusion/1.1.0"})
+                req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
                 continue
             elif e.code in (429, 503) and attempt < 2:
                 import random

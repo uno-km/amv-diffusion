@@ -18,6 +18,8 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from .exceptions import FaceDetectorUnavailableError
+
 logger = logging.getLogger("amv_diffusion.detailer")
 
 
@@ -77,6 +79,9 @@ def detect_faces_on_image(
 
     Returns:
         List of bounding boxes formatted as (left, top, right, bottom).
+
+    Raises:
+        FaceDetectorUnavailableError: no detector could run, so nothing is known about faces.
     """
     if isinstance(image, (str, Path)):
         pil_img = Image.open(str(image)).convert("RGB")
@@ -86,11 +91,14 @@ def detect_faces_on_image(
     w, h = pil_img.size
     np_img = np.array(pil_img)
     candidate_boxes: List[Tuple[int, int, int, int]] = []
+    detector_ran = False
+    detector_errors: List[str] = []
 
     # Priority A: Check amv_vision (official AMEVA vision stack)
     try:
         import amv_vision
         detections = amv_vision.detect_faces(np_img)
+        detector_ran = True
         for det in detections:
             bbox = getattr(det, "bbox", det)
             l = getattr(bbox, "left", None)
@@ -101,7 +109,7 @@ def detect_faces_on_image(
                 if (r - l) >= min_face_size and (b - t) >= min_face_size:
                     candidate_boxes.append((int(l), int(t), int(r), int(b)))
     except Exception as e:
-        logger.debug("amv_vision face detection skipped or failed: %s", e)
+        detector_errors.append(f"amv_vision: {type(e).__name__}: {e}")
 
     # Priority B: OpenCV Cascade / YuNet fallback if available
     if not candidate_boxes:
@@ -109,13 +117,21 @@ def detect_faces_on_image(
             import cv2
             gray = cv2.cvtColor(np_img, cv2.COLOR_RGB2GRAY)
             cascade_path = getattr(cv2.data, "haarcascades", "") + "haarcascade_frontalface_default.xml"
-            if os.path.isfile(cascade_path):
+            if not os.path.isfile(cascade_path):
+                detector_errors.append(f"OpenCV: '{cascade_path}' is missing")
+            else:
                 face_cascade = cv2.CascadeClassifier(cascade_path)
                 faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=4, minSize=(min_face_size, min_face_size))
+                detector_ran = True
                 for (x, y, fw, fh) in faces:
                     candidate_boxes.append((int(x), int(y), int(x + fw), int(y + fh)))
         except Exception as cv_err:
-            logger.debug("OpenCV face detection skipped or failed: %s", cv_err)
+            detector_errors.append(f"OpenCV: {type(cv_err).__name__}: {cv_err}")
+
+    if not detector_ran:
+        raise FaceDetectorUnavailableError(
+            "No face detector works here. Install one, for example amv-vision or OpenCV. " + "; ".join(detector_errors)
+        )
 
     # Apply NMS to eliminate duplicate clustered candidate boxes
     merged_boxes = non_max_suppression(candidate_boxes, iou_threshold=0.35)
@@ -152,6 +168,16 @@ def create_feathered_mask(size: Tuple[int, int], blur_radius: float = 12.0) -> I
     return mask
 
 
+def describe_face_report(report: Dict[str, Any]) -> Optional[str]:
+    """What went wrong according to the report of refine_face_regions, or None when every face was refined."""
+    found, refined = report["faces_found"], report["faces_refined"]
+    if found == 0:
+        return "No face was found, so no face was refined."
+    if refined < found:
+        return f"{refined} of {found} faces were refined. " + "; ".join(report["problems"])
+    return None
+
+
 def refine_face_regions(
     image_path: Union[str, Path],
     generator_func: Callable[..., Any],
@@ -163,6 +189,7 @@ def refine_face_regions(
     device: str = "auto",
     model: str = "turbo",
     generator_kwargs: Optional[Dict[str, Any]] = None,
+    report: Optional[Dict[str, Any]] = None,
 ) -> Path:
     """Applies ComfyUI-style FaceDetailer: crops, refines with localized Img2Img, and blends back.
 
@@ -177,10 +204,13 @@ def refine_face_regions(
         device: Target execution device ('auto', 'vulkan', 'cpu', etc.).
         model: Model preset or path.
         generator_kwargs: Additional kwargs passed to generator_func.
+        report: Filled with faces_found, faces_refined and problems (see describe_face_report).
 
     Returns:
-        Path to the final detailed image.
+        Path to the final image. Faces that could not be refined are unchanged in it.
     """
+    report = {} if report is None else report
+    report.update(faces_found=0, faces_refined=0, problems=[])
     src_path = Path(image_path).resolve()
     dest_path = Path(output_path).resolve() if output_path else src_path
 
@@ -191,6 +221,7 @@ def refine_face_regions(
     orig_w, orig_h = base_image.size
 
     boxes = detect_faces_on_image(base_image)
+    report["faces_found"] = len(boxes)
     if not boxes:
         logger.info("[FaceDetailer] No faces detected above threshold. Keeping base canvas intact.")
         if dest_path != src_path:
@@ -224,6 +255,7 @@ def refine_face_regions(
             actual_w = pad_r - pad_l
             actual_h = pad_b - pad_t
             if actual_w <= 16 or actual_h <= 16:
+                report["problems"].append(f"face {idx + 1}: too small")
                 continue
 
             # 1. Crop face region
@@ -271,13 +303,16 @@ def refine_face_regions(
                     blur_r = max(4.0, actual_w * 0.12)
                     feather_mask = create_feathered_mask((actual_w, actual_h), blur_radius=blur_r)
                     working_canvas.paste(refined_face, (pad_l, pad_t), feather_mask)
+                    report["faces_refined"] += 1
                     logger.info("[FaceDetailer] Successfully blended refined face #%d into canvas.", idx + 1)
                 else:
+                    report["problems"].append(f"face {idx + 1}: the engine made no image")
                     logger.warning("[FaceDetailer] Refined face #%d output missing; preserving original crop.", idx + 1)
             except Exception as ref_err:
+                report["problems"].append(f"face {idx + 1}: {ref_err}")
                 logger.warning("[FaceDetailer] Localized refinement failed for face #%d: %s. Preserving original.", idx + 1, ref_err)
 
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     working_canvas.save(dest_path, "PNG")
-    logger.info("[FaceDetailer] All detected faces refined and merged -> %s", dest_path)
+    logger.info("[FaceDetailer] %d of %d detected faces refined -> %s", report["faces_refined"], len(boxes), dest_path)
     return dest_path
